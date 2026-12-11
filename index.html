@@ -2749,6 +2749,9 @@ let boardStatus = "idle";    // idle | loading | ok | error
 let editingName = false;     // "Change" was tapped on a saved name
 let winNotes = null;         // { streak, personalBest } from recordResult()
 let autoNameTried = false;   // remembered name already offered today
+let nameDraft = "";          // a name typed but not saved yet: survives a redraw and shows in both name boxes
+let nameSave = null;         // a name save in flight (a promise), else null
+let sentName = "";           // the name this page last saved for today
 
 function storedAuth() {
   try { return JSON.parse(localStorage.getItem(AUTH_STORE)); } catch (e) { return null; }
@@ -2847,6 +2850,7 @@ async function loadBoard() {
   if (!boardData) boardStatus = "loading";
   if (statsOpen) renderBoardPanel();
   try {
+    if (nameSave) await nameSave;   // read the names after a save in flight lands, not before
     const [scores, names] = await Promise.all([
       fetch(`${STATS_DB}/scores/${todayKey}.json`).then(r => r.ok ? r.json() : Promise.reject(r)),
       fetch(`${STATS_DB}/names/${todayKey}.json`).then(r => r.ok ? r.json() : null)
@@ -2856,6 +2860,9 @@ async function loadBoard() {
 
     const i = uid ? list.findIndex(e => e.id === uid) : -1;
     const me = i >= 0 ? list[i] : null;
+    // A read that began before this page's last name save finished
+    // would show the old name (or none): the saved name wins.
+    if (me && sentName) me.name = sentName;
     let pct = null;
     if (me && list.length >= PERCENTILE_MIN_PLAYERS) {
       const beaten = list.filter(e => e.p < me.p || (e.p === me.p &&
@@ -2933,8 +2940,17 @@ async function saveName(raw) {
     return "Couldn't reach the leaderboard. Try again.";
   }
   try { localStorage.setItem(NAME_STORE, name); } catch (e) { /* ok */ }
+  sentName = name;
+  nameDraft = "";
   if (boardData && boardData.me) boardData.me.name = name;   // same object as its top-10 row
   return null;
+}
+
+/** saveName, one at a time: a second call while one is in flight
+    shares its result. */
+function commitName(raw) {
+  if (!nameSave) nameSave = saveName(raw).finally(() => { nameSave = null; });
+  return nameSave;
 }
 
 function refreshBoardUI() {
@@ -2975,6 +2991,13 @@ function fillRankBox(box, b) {
     return;
   }
 
+  // A save is on its way (the other name box started it): say so
+  // instead of showing an empty form that looks like a second ask.
+  if (nameSave && !b.me.name) {
+    box.append(el("div", "name-saved", "Saving your name…"));
+    return;
+  }
+
   // A returning player's name from an earlier day goes up on its own.
   const remembered = rememberedName();
   if (!b.me.name && remembered && !autoNameTried) {
@@ -2993,21 +3016,38 @@ function fillRankBox(box, b) {
   input.autocomplete = "nickname";
   input.enterKeyHint = "done";
   input.setAttribute("aria-label", "Your name for the leaderboard");
-  input.value = b.me.name || remembered;
+  input.value = b.me.name || nameDraft || remembered;
   const save = el("button", null, "Save");
   save.type = "submit";
   form.append(input, save);
   const err = el("div", "name-error");
-  form.addEventListener("submit", async ev => {
-    ev.preventDefault();
+  // The name is saved by the Save button or the keyboard's Done key,
+  // and also the moment the field is left (tapping elsewhere, closing
+  // the keyboard, opening the Top 10), so a typed name is never lost.
+  const commit = async pressed => {
+    const value = input.value.trim().replace(/\s+/g, " ");
+    if (save.disabled) return;
+    if (!value || value === b.me.name) {
+      if (pressed && value) { editingName = false; refreshBoardUI(); }   // Save with no change
+      return;
+    }
     save.disabled = true;
     err.textContent = "";
-    const problem = await saveName(input.value);
+    const problem = await commitName(value);
     save.disabled = false;
-    if (problem) { err.textContent = problem; return; }
+    if (problem) {
+      err.textContent = problem;
+      // The other name box was showing "Saving…": give it its form back.
+      const other = $(box.id === "rank-box" ? "rank-box-board" : "rank-box");
+      if (other && !PAST_DAY) fillRankBox(other, boardData);
+      return;
+    }
     editingName = false;
     refreshBoardUI();
-  });
+  };
+  input.addEventListener("input", () => { nameDraft = input.value; });
+  input.addEventListener("change", () => commit(false));
+  form.addEventListener("submit", ev => { ev.preventDefault(); commit(true); });
   box.append(form, err);
 }
 
