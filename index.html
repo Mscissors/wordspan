@@ -465,7 +465,28 @@ var WORDSPAN_SEASON = (function () {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    margin-bottom: 14px;   /* room for the captions that hang under the letters */
   }
+  /* Each of the round's two letters, with its caption underneath:
+     "Starts with" and "Ends with". The caption hangs below the tile
+     (absolute), so the timer and score stay level with the letters.
+     It turns green with its tile when the typed word matches. */
+  .pair-slot { position: relative; display: flex; }
+  .pair-cap {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 4px;
+    white-space: nowrap;
+    color: var(--text-dim);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color 0.15s ease;
+  }
+  .tile.lit + .pair-cap { color: var(--green); }
   .pair { display: flex; align-items: center; gap: 10px; }
   .pair .tile { --tile-size: clamp(46px, 13vw, 58px); }
   .pair-dots { color: var(--tile-border); font-size: 1.3rem; letter-spacing: 3px; user-select: none; }
@@ -593,6 +614,7 @@ var WORDSPAN_SEASON = (function () {
 
   .banner { text-align: center; }
   .banner-main { font-size: 1.25rem; font-weight: 800; color: var(--gold); animation: stampIn 0.4s ease both; }
+  .banner-main.long { font-size: 0.95rem; }   /* a very long crown word must still fit a phone */
   .banner-sub { color: var(--text-dim); font-size: 0.9rem; font-weight: 700; margin-top: 2px; }
 
   .below {
@@ -689,11 +711,14 @@ var WORDSPAN_SEASON = (function () {
      letter popping off left to right */
   .last-row {
     min-height: 32px;
+    max-width: 100%;
     display: flex;
+    flex-wrap: wrap;       /* a long word on a narrow phone: the points drop to a second line */
     gap: 3px;
     align-items: center;
     justify-content: center;
   }
+  .last-tail { display: inline-flex; align-items: center; white-space: nowrap; }
   .mini {
     position: relative;
     width: 26px;
@@ -748,6 +773,23 @@ var WORDSPAN_SEASON = (function () {
     letter-spacing: 0.3px;
   }
   .chip b { color: var(--gold); margin-left: 5px; }
+  /* The crown: this round's longest word so far. It leads the list in
+     gold and shows its doubled points. */
+  .chip.crown {
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
+    box-shadow: inset 0 0 0 1px var(--gold);
+    color: var(--gold);
+  }
+  .crown-note { color: var(--text-dim); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.3px; }
+  .banner-note { color: var(--gold); font-size: 0.78rem; font-weight: 700; margin-top: 1px; }
+  .last-crown {
+    margin-left: 6px;
+    color: var(--gold);
+    font-weight: 800;
+    font-size: 0.85rem;
+    animation: stampIn 0.4s ease both;
+  }
+  .recap-note { color: var(--text-dim); font-size: 0.72rem; font-weight: 700; text-align: center; margin-bottom: 2px; }
 
   /* While a run is on: no page scrolling, nothing but the game */
   html.playing, html.playing body { overflow: hidden; }
@@ -1465,9 +1507,9 @@ var WORDSPAN_SEASON = (function () {
     <div class="pair-row">
       <div id="timer" aria-live="off"><span>⏱</span><span id="timer-num">20</span></div>
       <div class="pair" id="pair" aria-live="polite">
-        <span class="tile given" id="pair-start"></span>
+        <span class="pair-slot"><span class="tile given" id="pair-start"></span><span class="pair-cap">Starts with</span></span>
         <span class="pair-dots" aria-hidden="true">•••</span>
-        <span class="tile given" id="pair-end"></span>
+        <span class="pair-slot"><span class="tile given" id="pair-end"></span><span class="pair-cap">Ends with</span></span>
       </div>
       <div id="score" aria-label="Points"><span>⭐</span><span id="score-num">0</span></div>
     </div>
@@ -1492,6 +1534,9 @@ var WORDSPAN_SEASON = (function () {
         </div>
         <button id="submit-btn" type="button" tabindex="-1">Enter ↵</button>
       </div>
+
+      <!-- What the crown is, in words, for the whole round -->
+      <div class="crown-note">👑 Longest word scores double</div>
 
       <div class="last-row" id="last-row" aria-hidden="true"></div>
       <div class="found" id="found"></div>
@@ -2131,7 +2176,15 @@ function renderPips() {
 function renderFound() {
   foundEl.textContent = "";
   if (!state.run || state.run.phase !== "play") return;
-  state.rounds[state.run.round].words.slice().reverse().forEach(w => {
+  const words = state.rounds[state.run.round].words;
+  const crown = crownOf(words);
+  if (crown) {   // the crown word leads, in gold, with its doubled points
+    const chip = el("span", "chip crown", `👑 ${crown.toUpperCase()}`);
+    chip.append(el("b", null, 2 * wordPoints(crown.length)));
+    foundEl.append(chip);
+  }
+  words.slice().reverse().forEach(w => {
+    if (w === crown) return;
     const chip = el("span", "chip", w.toUpperCase());
     chip.append(el("b", null, wordPoints(w.length)));
     foundEl.append(chip);
@@ -2139,8 +2192,9 @@ function renderFound() {
 }
 
 /** The word just scored: green tiles flip in left to right while the
-    points for each letter (+1 +1 +1 +1 +2 +3 ...) pop off them. */
-function showLastWord(word) {
+    points for each letter (+1 +1 +1 +1 +2 +3 ...) pop off them. If the
+    word has just become the round's crown, "👑 ×2" stamps in after. */
+function showLastWord(word, isCrown) {
   lastRow.textContent = "";
   lastRow.classList.toggle("tight", word.length > 10);
   [...word.toUpperCase()].forEach((ch, i) => {
@@ -2151,9 +2205,16 @@ function showLastWord(word) {
     tile.append(pop);
     lastRow.append(tile);
   });
+  const tail = el("span", "last-tail");   // kept together if the row has to wrap
   const total = el("span", "last-total", `+${wordPoints(word.length)}`);
   total.style.animationDelay = `${word.length * LETTER_STEP}s`;
-  lastRow.append(total);
+  tail.append(total);
+  if (isCrown) {
+    const tag = el("span", "last-crown", "👑 ×2");
+    tag.style.animationDelay = `${word.length * LETTER_STEP + 0.15}s`;
+    tail.append(tag);
+  }
+  lastRow.append(tail);
 }
 
 let msgTimer = null;
@@ -2235,13 +2296,17 @@ function enterPhase(live) {
       bannerEl.append(el("div", "banner-main", "Get ready…"));
     } else {
       const crown = crownOf(state.rounds[r.round].words);
-      bannerEl.append(el("div", "banner-main",
-        crown ? `👑 ${crown.toUpperCase()} · ×2!` : "No words that round"));
+      bannerEl.append(el("div", "banner-main" + (crown && crown.length > 10 ? " long" : ""),
+        crown ? `👑 ${crown.toUpperCase()} ×2` : "No words that round"));
+      if (crown) {   // say what the crown did, with the numbers
+        const pts = wordPoints(crown.length);
+        bannerEl.append(el("div", "banner-note", `Longest word scores double: ${pts} → ${2 * pts} pts`));
+      }
       if (live) { sfx.buzzer(); if (crown) sfx.crown(); }
     }
     if (next < ROUNDS) {
       const p = pairs[next];
-      bannerEl.append(el("div", "banner-sub", `Round ${next + 1} · ${p[0]} — ${p[1]}`));
+      bannerEl.append(el("div", "banner-sub", `Round ${next + 1} · starts with ${p[0]}, ends with ${p[1]}`));
       $("round-label").textContent = `Round ${next + 1} of ${ROUNDS}`;
       showPair(p);
     } else {
@@ -2356,7 +2421,7 @@ function submitWord(quiet) {
   typed = "";
   ghostInput.value = "";
   showMsg("");
-  if (!quiet) { sfx.word(w.length); showLastWord(w); buzz(12); }
+  if (!quiet) { sfx.word(w.length); showLastWord(w, crownOf(rd.words) === w); buzz(12); }
 
   // 4-word time bank: +3 seconds on this round's clock, once.
   if (rd.words.length === BONUS_WORDS && !rd.bank && !quiet) {
@@ -3299,6 +3364,7 @@ function missedWords(i) {
     missed words as dashed chips. */
 function buildRecap(box) {
   box.textContent = "";
+  box.append(el("div", "recap-note", "👑 Longest word each round scores double"));
   const chip = (cls, word, points) => {
     const c = el("span", "rchip" + (cls ? " " + cls : ""), word.toUpperCase());
     c.append(el("b", null, points));
