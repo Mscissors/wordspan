@@ -1,0 +1,3356 @@
+<!DOCTYPE html>
+<html lang="en" class="intro-open">
+<head>
+<meta charset="UTF-8">
+<!-- interactive-widget=resizes-content: on Android/Chrome the on-screen
+     keyboard shrinks the layout viewport instead of just sliding a
+     window over it, so the game lays out in the space above the
+     keyboard rather than sitting behind it. Ignored by iOS Safari. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+<title>BookEnd — Daily 60-Second Word Game</title>
+
+<!-- Icons: favicon for browser tabs, apple-touch-icon for iPhone
+     link previews / home-screen bookmarks -->
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<script>
+/* SEASONAL THEME (same calendar and colors as WordFlow)
+
+     fall       from the first day of fall (the September equinox)
+                through November 30: fall colors, fall icons, and
+                falling leaves on the results screen.
+     christmas  all of December: Christmas colors, snow-capped icons,
+                and falling snow on the results screen.
+
+   The rest of the year it uses the original blue theme.
+
+   The equinox is computed astronomically (Meeus's mean-equinox
+   formula, accurate to minutes) and turned into a US Eastern date.
+   All dates are US Eastern, so the theme flips at the same midnight
+   ET as the daily puzzle.
+
+   Runs in <head>, before the page paints, so there is never a flash
+   of the wrong colors. Preview any theme with ?season=fall,
+   ?season=christmas or ?season=off in the URL. */
+var BOOKEND_SEASON = (function () {
+  function easternKey(d) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(d);
+  }
+  // Julian Ephemeris Day of a mean equinox -> Eastern date key
+  function keyFromJDE(jde) { return easternKey(new Date((jde - 2440587.5) * 86400000)); }
+  function fallStart(year) {    // September equinox
+    var Y = (year - 2000) / 1000;
+    return keyFromJDE(2451810.21715 + 365242.01767 * Y - 0.11575 * Y * Y
+                      + 0.00337 * Y * Y * Y + 0.00078 * Y * Y * Y * Y);
+  }
+  var SEASONS = ["fall", "christmas"];
+  var season = "";
+  try {
+    var today = easternKey(new Date());
+    var year = +today.slice(0, 4);
+    if (today >= year + "-12-01") season = "christmas";
+    else if (today >= fallStart(year)) season = "fall";
+    var forced = new URLSearchParams(location.search).get("season");
+    if (forced !== null) season = SEASONS.indexOf(forced) >= 0 ? forced : "";
+  } catch (e) { /* very old browser: keep the default theme */ }
+
+  if (season) {
+    document.documentElement.setAttribute("data-season", season);
+    // Seasonal icon set: favicon-<season>.png, apple-touch-icon-<season>.png
+    var links = document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]');
+    for (var i = 0; i < links.length; i++) {
+      links[i].href = links[i].getAttribute("href").replace(".png", "-" + season + ".png");
+    }
+  }
+  return season;
+})();
+</script>
+
+<!-- Search & social metadata: og:image is what iMessage, WhatsApp,
+     Discord, etc. display when the link is shared (absolute URL
+     required — relative paths are ignored by most platforms) -->
+<meta name="description" content="First to last, beat the clock. A new 60-second word game every day.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BookEnd — Daily 60-Second Word Game">
+<meta property="og:description" content="First to last, beat the clock. A new puzzle every day.">
+<meta property="og:image" content="https://dailybookend.com/bookend-banner.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://dailybookend.com">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dailybookend.com/bookend-banner.png">
+<style>
+  /* ============================================================
+     BOOKEND — STYLES
+     Same look as its sister game WordFlow (dailywordflow.com):
+     the palettes, tiles, buttons, intro card, modals and seasonal
+     themes below are WordFlow's. Only the play area is new.
+     ============================================================ */
+  :root {
+    /* Default (non-seasonal) palette */
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface-2: #232736;
+    --tile-empty: #2a2f40;
+    --tile-border: #3a4056;
+    --tile-focus: #4a5578;
+    --text: #eef0f6;
+    --text-dim: #8b91a7;
+    --accent: #5b8cff;
+    --accent-2: #7c5bff;
+    --green: #35c47c;
+    --green-dark: #2a9d63;
+    --red: #ff4757;
+    --gold: #ffd166;
+    --gold-2: #ffb347;
+    --strike-glow: rgba(255, 71, 87, 0.45);
+    --hint-glow: rgba(255, 209, 102, 0.35);
+    --start-glow: rgba(91, 140, 255, 0.35);
+    --start-glow-2: rgba(124, 91, 255, 0.6);
+    --overlay-dim: rgba(8, 10, 15, 0.75);
+    --radius: 12px;
+    --tile-size: clamp(38px, 9vw, 52px);
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+
+  /* Fall palette: espresso browns, pumpkin, maple, moss, harvest gold. */
+  html[data-season="fall"] {
+    --bg: #17110d;
+    --surface: #221913;
+    --surface-2: #2e231a;
+    --tile-empty: #352920;
+    --tile-border: #4d3b2c;
+    --tile-focus: #6e5440;
+    --text: #f7eee3;
+    --text-dim: #ab9a88;
+    --accent: #f28c28;
+    --accent-2: #c8402c;
+    --green: #6f9a3c;
+    --green-dark: #587c2f;
+    --red: #d9412f;
+    --gold: #f2b544;
+    --gold-2: #e8892b;
+    --strike-glow: rgba(217, 65, 47, 0.45);
+    --hint-glow: rgba(242, 181, 68, 0.35);
+    --start-glow: rgba(242, 140, 40, 0.35);
+    --start-glow-2: rgba(200, 64, 44, 0.6);
+    --overlay-dim: rgba(12, 8, 5, 0.75);
+  }
+
+  /* Christmas palette: a snowy winter night. Cold evergreen background,
+     snow-white tiles, Christmas red, holly green, star gold. */
+  html[data-season="christmas"] {
+    --bg: #0a161b;
+    --surface: #11232b;
+    --surface-2: #1a323c;
+    --tile-empty: #223b46;
+    --tile-border: #36586a;
+    --tile-focus: #4f7c92;
+    --text: #f3f8fa;
+    --text-dim: #93adb8;
+    --accent: #f0434e;
+    --accent-2: #be1c36;
+    --green: #2aa55c;
+    --green-dark: #1c8347;
+    --red: #ff4d5a;
+    --gold: #ffd14d;
+    --gold-2: #f5a53a;
+    --strike-glow: rgba(255, 77, 90, 0.45);
+    --hint-glow: rgba(255, 209, 77, 0.35);
+    --start-glow: rgba(240, 67, 78, 0.35);
+    --start-glow-2: rgba(190, 28, 54, 0.6);
+    --overlay-dim: rgba(5, 11, 14, 0.75);
+    --frost: #a9dcff;
+    /* Snow-white tiles with dark letters. Red is the error color, so
+       the two letters the game gives away sit on ice blue instead of
+       the red accent: blue is given, green is right, red is wrong. */
+    --tile-bg: #ffffff;
+    --tile-line: #c6dbe8;
+    --tile-ink: #10222b;
+    --tile-typed-line: #5fa8dc;
+    --tile-shade: inset 0 -3px 0 rgba(150, 190, 215, 0.35);
+    --given-bg: #d6ecfb;
+    --given-line: #7dbff0;
+    --given-ink: #135fa8;
+  }
+  /* A frosted line under the header instead of the dark rule. */
+  html[data-season="christmas"] header { border-bottom-color: rgba(255, 255, 255, 0.35); }
+
+  /* Snow settled on the logo. Two copies of the word are stacked on
+     the real one: a white copy nudged upward (::before), then the
+     red gradient again on top (::after). All that is left showing of
+     the white copy is a cap of snow on every upward edge. Needs
+     data-text="BookEnd" on the element. */
+  html[data-season="christmas"] .logo { position: relative; }
+  html[data-season="christmas"] .logo::before,
+  html[data-season="christmas"] .logo::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+  html[data-season="christmas"] .logo::before {
+    -webkit-text-fill-color: #fff;
+    color: #fff;
+    transform: translateY(-0.085em);
+    text-shadow: 0.03em -0.035em 0 #fff, -0.03em -0.035em 0 #fff,
+                 0 -0.02em 0.04em rgba(255, 255, 255, 0.9);
+    -webkit-mask-image: linear-gradient(#000 56%, transparent 64%);
+    mask-image: linear-gradient(#000 56%, transparent 64%);
+  }
+  html[data-season="christmas"] .logo::after {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Light snowfall behind the game and behind the intro card. Each
+     layer is a repeating pattern of dots one pattern-height taller
+     than the screen, slid down by exactly one pattern-height on a
+     loop, so the loop has no seam and only a transform is animated.
+     It sits behind the content and never catches taps. */
+  html[data-season="christmas"] body { background: transparent; }
+  html[data-season="christmas"] body::before,
+  html[data-season="christmas"] body::after,
+  html[data-season="christmas"] #intro-overlay::before,
+  html[data-season="christmas"] #intro-overlay::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    will-change: transform;
+  }
+  html[data-season="christmas"] body::before,
+  html[data-season="christmas"] body::after { z-index: -1; }
+  html[data-season="christmas"] #intro-card { position: relative; z-index: 1; }
+  html[data-season="christmas"] body::before,
+  html[data-season="christmas"] #intro-overlay::before {
+    top: -340px;
+    opacity: 0.5;
+    background-image:
+      radial-gradient(circle, #fff 0 1.4px, transparent 2.2px),
+      radial-gradient(circle, #fff 0 1px, transparent 1.8px),
+      radial-gradient(circle, #fff 0 1.4px, transparent 2.2px),
+      radial-gradient(circle, #fff 0 1px, transparent 1.8px),
+      radial-gradient(circle, #fff 0 1.2px, transparent 2px),
+      radial-gradient(circle, #fff 0 1px, transparent 1.8px),
+      radial-gradient(circle, #fff 0 1.4px, transparent 2.2px),
+      radial-gradient(circle, #fff 0 1px, transparent 1.8px);
+    background-size: 340px 340px;
+    background-position: 30px 50px, 140px 190px, 250px 110px, 80px 290px,
+                         200px 20px, 310px 250px, 10px 160px, 180px 320px;
+    animation: snowDrift 26s linear infinite;
+  }
+  html[data-season="christmas"] body::after,
+  html[data-season="christmas"] #intro-overlay::after {
+    top: -460px;
+    opacity: 0.75;
+    background-image:
+      radial-gradient(circle, #fff 0 2px, transparent 3.2px),
+      radial-gradient(circle, #fff 0 1.6px, transparent 2.8px),
+      radial-gradient(circle, #fff 0 2.4px, transparent 3.6px),
+      radial-gradient(circle, #fff 0 1.8px, transparent 3px),
+      radial-gradient(circle, #fff 0 2.2px, transparent 3.4px),
+      radial-gradient(circle, #fff 0 1.6px, transparent 2.8px);
+    background-size: 460px 460px;
+    background-position: 60px 100px, 290px 320px, 380px 30px, 170px 230px,
+                         430px 200px, 110px 410px;
+    animation: snowDriftNear 17s linear infinite;
+  }
+  @keyframes snowDrift { to { transform: translateY(340px); } }
+  @keyframes snowDriftNear { to { transform: translateY(460px); } }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-season="christmas"] body::before,
+    html[data-season="christmas"] body::after,
+    html[data-season="christmas"] #intro-overlay::before,
+    html[data-season="christmas"] #intro-overlay::after { animation: none; }
+  }
+  /* Green fading into red goes muddy in the middle; tree green to star
+     gold does not. */
+  html[data-season="christmas"] #victory-modal h2 {
+    background-image: linear-gradient(90deg, var(--green), var(--gold));
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100dvh;
+    padding: 12px;
+    overflow-x: hidden;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 10px 0 4px;
+    border-bottom: 1px solid var(--surface-2);
+    margin-bottom: 6px;
+  }
+
+  .logo {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    font-weight: 800;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .puzzle-meta {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    margin-bottom: 6px;
+  }
+  .puzzle-meta a { color: var(--accent); }
+  .puzzle-meta:empty { display: none; }
+
+  /* Shown under the header for the whole of a past-puzzle run */
+  .pill {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--tile-border);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    margin-bottom: 6px;
+  }
+  .pill[hidden] { display: none; }
+
+  button {
+    font-family: inherit;
+    border: none;
+    cursor: pointer;
+    border-radius: var(--radius);
+    font-weight: 700;
+    transition: transform 0.12s ease, filter 0.2s ease, opacity 0.2s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ---------- Tiles (WordFlow's) ---------- */
+  .tile {
+    width: var(--tile-size);
+    height: var(--tile-size);
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--tile-size) * 0.5);
+    font-weight: 700;
+    text-transform: uppercase;
+    border-radius: 8px;
+    /* The --tile-* and --given-* names are optional per-theme
+       overrides (the Christmas theme sets them for white tiles);
+       every other theme falls through to the shared palette. */
+    background: var(--tile-bg, var(--tile-empty));
+    border: 2px solid var(--tile-line, var(--tile-border));
+    color: var(--tile-ink, var(--text));
+    box-shadow: var(--tile-shade, none);
+  }
+  /* The round's two letters: given, not earned */
+  .tile.given {
+    background: var(--given-bg, var(--surface-2));
+    border-color: var(--given-line, var(--accent));
+    color: var(--given-ink, var(--accent));
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  /* Letters the player is typing */
+  .tile.typed {
+    border-color: var(--tile-typed-line, var(--tile-focus));
+    color: var(--tile-ink, var(--text));
+  }
+  /* A typed bookend letter that matches, and the given letter it matches */
+  .tile.ok, .tile.given.lit {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+    box-shadow: none;
+  }
+  @keyframes flipIn {
+    0%   { transform: rotateX(90deg); }
+    100% { transform: rotateX(0deg); }
+  }
+  .tile.flip { animation: flipIn 0.4s ease both; }
+
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+
+  /* ---------- PLAY AREA ----------
+     Everything a player needs sits in one short column at the top of
+     the page, so it all stays above a phone's keyboard: the round, the
+     two letters with the clock and score beside them, the word being
+     typed, the 4-word meter with the Enter button, and the last word
+     scored. */
+  #board {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 12px;
+    width: 100%;
+    max-width: 480px;
+  }
+  #board[hidden], #done-panel[hidden] { display: none; }
+
+  .round-label {
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .pair-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pair { display: flex; align-items: center; gap: 10px; }
+  .pair .tile { --tile-size: clamp(46px, 13vw, 58px); }
+  .pair-dots { color: var(--tile-border); font-size: 1.3rem; letter-spacing: 3px; user-select: none; }
+
+  /* Countdown, left of the letters (as in WordFlow) */
+  #timer, #score {
+    height: 34px;
+    min-width: 64px;
+    padding: 0 10px;
+    border-radius: 17px;
+    font-weight: 800;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  #timer {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--tile-border);
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+  /* Last 3 seconds: turn red and pulse */
+  @keyframes timerPulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.12); }
+  }
+  #timer.low {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    animation: timerPulse 1s ease infinite;
+  }
+  /* The 4-word time bank just paid out: green "+3s!" */
+  #timer.bonus {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+    animation: none;
+    transform: scale(1.12);
+  }
+  /* Score, right of the letters */
+  #score {
+    background: var(--gold);
+    color: #1a1a1a;
+    box-shadow: 0 4px 14px var(--hint-glow);
+    transition: transform 0.18s ease;
+  }
+  #score.pop { transform: scale(1.22); }
+
+  .time-bar {
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  #time-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transform-origin: left center;
+    transition: transform 0.1s linear;
+  }
+  /* Christmas: the accent is red, and red here must only ever mean
+     "almost out of time", so the bar runs in frost blue instead. */
+  html[data-season="christmas"] #time-fill { background: var(--frost); }
+  #time-fill.low, html[data-season="christmas"] #time-fill.low { background: var(--red); }
+  #time-fill.bonus, html[data-season="christmas"] #time-fill.bonus { background: var(--green); }
+
+  /* The word being typed, or a banner between rounds */
+  .type-zone {
+    width: 100%;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .typed-row { display: flex; gap: 4px; justify-content: center; --n: 1; }
+  .typed-row[hidden], .banner[hidden] { display: none; }
+  /* Tiles shrink so even a 16-letter word fits the width of a phone */
+  .typed-row .tile {
+    --tile-size: min(46px, calc((min(100vw, 480px) - 24px - (var(--n) - 1) * 4px) / var(--n)));
+  }
+  .typed-row.shake { animation: shake 0.4s ease; }
+  .type-hint { color: var(--text-dim); font-size: 0.95rem; }
+
+  .banner { text-align: center; }
+  .banner-main { font-size: 1.25rem; font-weight: 800; color: var(--gold); }
+  .banner-sub { color: var(--text-dim); font-size: 0.9rem; font-weight: 700; margin-top: 2px; }
+
+  .msg {
+    height: 18px;
+    color: var(--red);
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .action-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  /* 4-word meter: fill all four for +3 seconds */
+  .pips { display: flex; align-items: center; gap: 6px; }
+  .pips i {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--tile-border);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+  .pips i.on { background: var(--green); border-color: var(--green); transform: scale(1.1); }
+  .pips.full i { background: var(--gold); border-color: var(--gold); }
+  .pips-label { color: var(--text-dim); font-size: 0.8rem; font-weight: 700; margin-left: 2px; }
+  .pips.full .pips-label { color: var(--gold); }
+
+  #submit-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-size: 1rem;
+    padding: 10px 28px;
+  }
+
+  /* The last word scored: small green tiles, with the points for each
+     letter popping off left to right */
+  .last-row {
+    min-height: 32px;
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+  }
+  .mini {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: var(--green);
+    color: #fff;
+    animation: flipIn 0.3s ease both;
+  }
+  .last-row.tight .mini { width: 19px; height: 22px; font-size: 0.7rem; border-radius: 4px; }
+  .mini .pop {
+    position: absolute;
+    left: 50%;
+    top: -6px;
+    color: var(--gold);
+    font-size: 0.8rem;
+    font-weight: 800;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    pointer-events: none;
+    animation: popUp 0.75s ease-out both;
+  }
+  @keyframes popUp {
+    0%   { opacity: 0; transform: translate(-50%, 8px) scale(0.6); }
+    25%  { opacity: 1; transform: translate(-50%, -8px) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -26px) scale(1); }
+  }
+  .last-total {
+    margin-left: 8px;
+    color: var(--gold);
+    font-weight: 800;
+    font-size: 0.95rem;
+    animation: flipIn 0.3s ease both;
+  }
+
+  /* This round's words so far */
+  .found { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+  .chip {
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .chip b { color: var(--gold); margin-left: 5px; }
+
+  /* While a run is on: no page scrolling, nothing but the game */
+  html.playing, html.playing body { overflow: hidden; }
+  html.playing #tagline, html.playing .puzzle-meta { display: none; }
+  html.playing #stats-btn { visibility: hidden; }
+  /* Phone keyboard up: drop the header too, the game needs the room */
+  html.playing.kb header { display: none; }
+  html.playing.kb body { padding-top: 8px; }
+
+  /* ---------- After the run: the round-by-round recap ---------- */
+  #done-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 480px;
+    padding: 6px 0 16px;
+  }
+  .done-score { font-size: 2.2rem; font-weight: 800; color: var(--gold); }
+  .done-score small { font-size: 0.9rem; color: var(--text-dim); font-weight: 700; margin-left: 6px; }
+  #show-results {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-size: 1rem;
+    padding: 12px 30px;
+  }
+
+  .recap { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .recap-round { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; }
+  .recap-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+  .recap-head .pts { color: var(--gold); white-space: nowrap; }
+  .recap-words { color: var(--text); font-size: 0.8rem; line-height: 1.5; margin-top: 2px; overflow-wrap: anywhere; }
+  .recap-words .crown { color: var(--gold); font-weight: 800; }
+  .recap-words .none { color: var(--text-dim); }
+  .recap-missed { color: var(--text-dim); font-size: 0.78rem; line-height: 1.5; margin-top: 2px; }
+  .recap-missed b { color: var(--text); font-weight: 700; }
+
+  /* ---------- Footer tagline ---------- */
+  #tagline {
+    margin-top: auto;          /* pins to the bottom of the page */
+    padding: 14px 0 10px;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+  #footer-past-btn {
+    display: block;
+    margin: 0 auto 8px;
+    background: transparent;
+    color: var(--accent);
+    font-size: 0.9rem;
+    padding: 8px 14px;
+  }
+  #footer-past-btn[hidden] { display: none; }
+
+  /* The link to the sister game: quiet, on the intro and results */
+  .sister-link {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+  .sister-link b { color: var(--accent); font-weight: 700; }
+
+  /* Hidden input: captures typing & summons the mobile keyboard.
+     It is visually invisible but focusable.
+
+     It must stay INSIDE the viewport. Parked off-screen, Chrome on
+     Android tries to scroll the focused field back into view on every
+     keystroke, dragging the game out from under the player. */
+  #ghost-input {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0.01;
+    border: none;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    font-size: 16px;      /* 16px+ keeps iOS from zooming on focus */
+  }
+
+  /* Toast for transient messages ("Copied!") */
+  #toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    z-index: 200;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- Intro screen (WordFlow's) ---------- */
+  /* While the intro is up it must be the ONLY thing that scrolls. On
+     iOS Safari a position:fixed element is anchored to the LAYOUT
+     viewport: scrolling the page drags the overlay up with it. Locking
+     the page kills that second scroller. Removed when START is pressed. */
+  html.intro-open, html.intro-open body { overflow: hidden; }
+
+  /* The card is centered by `margin: auto` on the card, NOT by
+     align-items: center. Both look identical when the card fits, but
+     only auto margins collapse to 0 once the card is taller than the
+     phone, so short screens can scroll down to the whole START button. */
+  #intro-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    /* NOT `inset: 0`/`100vh`: both resolve against the large viewport
+       (toolbars hidden), so the bottom of the overlay sits behind the
+       Safari toolbar. 100dvh tracks the viewport actually on screen. */
+    height: 100vh;
+    height: 100dvh;
+    background: var(--bg);       /* fully opaque: covers the game */
+    display: flex;
+    justify-content: center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 90;
+    transition: opacity 0.4s ease;
+  }
+  #intro-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  #intro-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 24px 56px;
+    max-width: 440px;
+    margin: auto;      /* centers when it fits, scrolls when it does not */
+    text-align: center;
+  }
+  .instructions {
+    color: var(--text-dim);
+    font-size: 0.95rem;
+    line-height: 1.55;
+    text-align: center;
+    padding: 0 16px;
+    max-width: 480px;
+  }
+  /* Headline pops in full-brightness white, unlike the dim body text */
+  .instructions strong {
+    color: var(--text);
+    font-size: 1.06em;
+    letter-spacing: 0.5px;
+  }
+
+  .intro-icon { width: 64px; height: 64px; border-radius: 14px; }
+  /* The Christmas logo is a transparent cutout (wider than tall), not
+     a rounded square: same height on screen, natural width. */
+  html[data-season="christmas"] .intro-icon { width: auto; border-radius: 0; }
+
+  .intro-meta {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: -8px;
+  }
+
+  /* ----- Mini demo: the two letters, then a word that fits them ----- */
+  .demo { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .demo-link { color: var(--tile-border); font-size: 0.6rem; line-height: 1; }
+  .demo-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    animation: flipIn 0.45s ease both;   /* rows flip in one after another */
+  }
+  .demo .demo-row:nth-child(1) { animation-delay: 0.2s; }
+  .demo .demo-row:nth-child(3) { animation-delay: 0.55s; }
+  .demo-dots { color: var(--tile-border); font-size: 0.9rem; letter-spacing: 3px; padding: 0 4px; }
+  .demo-tile {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .demo-tile.g { background: var(--green); color: #fff; }
+  .demo-tile.b { background: var(--given-bg, var(--surface-2)); border: 2px solid var(--given-line, var(--accent)); color: var(--given-ink, var(--accent)); }
+  .demo-tile.t { background: var(--tile-bg, var(--tile-empty)); border: 2px solid var(--tile-line, var(--tile-border)); color: var(--tile-ink, var(--text)); }
+
+  .avg-line {
+    color: var(--gold);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    min-height: 1.2em;   /* reserves the line so START doesn't jump */
+  }
+
+  /* Soft breathing glow makes START feel pressable */
+  @keyframes startPulse {
+    0%, 100% { box-shadow: 0 4px 16px var(--start-glow);   transform: scale(1); }
+    50%      { box-shadow: 0 6px 30px var(--start-glow-2); transform: scale(1.04); }
+  }
+  #start-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-size: 1.15rem;
+    padding: 14px 52px;
+    animation: startPulse 2.4s ease-in-out infinite;
+  }
+  #start-btn:disabled { animation: none; }
+  #intro-stats-btn, #intro-past-btn {
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    padding: 8px 12px;
+    margin-top: -4px;
+  }
+  #intro-past-btn { margin-top: -14px; }
+
+  /* ---------- Results modal (WordFlow's victory modal) ---------- */
+  #modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--overlay-dim);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  #modal-overlay.visible { opacity: 1; pointer-events: auto; }
+
+  #victory-modal {
+    background: var(--surface);
+    border: 1px solid var(--surface-2);
+    border-radius: 20px;
+    padding: 28px 24px 22px;
+    width: min(92vw, 380px);
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    text-align: center;
+    transform: translateY(30px) scale(0.95);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+  #modal-overlay.visible #victory-modal { transform: translateY(0) scale(1); }
+
+  #victory-modal h2 {
+    font-size: 1.8rem;
+    margin-bottom: 6px;
+    background: linear-gradient(90deg, var(--green), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  #victory-modal p { color: var(--text-dim); margin-bottom: 8px; }
+
+  .win-stats { display: flex; justify-content: center; gap: 44px; }
+  .win-stat[hidden] { display: none; }
+  .final-num {
+    font-size: 2.6rem;
+    font-weight: 800;
+    color: var(--gold);
+    margin: 10px 0 4px;
+  }
+  .final-label {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+  /* One-line comparison against today's global average. Green when
+     the player beat it. Empty when the stats fetch failed. */
+  .vs-average {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .vs-average.better { color: var(--green); }
+  .vs-average:empty { display: none; }
+
+  /* Extra lines: tier, percentile, personal best. Each is empty (and
+     collapsed) until it has something true to say. */
+  .win-line {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .win-line:empty { display: none; }
+  .win-line.gold { color: var(--gold); }
+  #win-recap { margin: 4px 0 16px; }
+
+  #share-btn {
+    background: var(--green);
+    color: #fff;
+    font-size: 1.05rem;
+    padding: 14px 36px;
+    width: 100%;
+  }
+  #open-stats-win, #past-btn {
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 0.95rem;
+    padding: 12px 24px;
+    width: 100%;
+    margin-top: 10px;
+  }
+  #close-modal {
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 12px;
+    padding: 8px;
+  }
+  #victory-modal .sister-link { display: block; margin-top: 6px; }
+
+  .rank-box:empty { display: none; }
+  .rank-box {
+    background: var(--surface-2);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .rank-title { color: var(--gold); font-weight: 800; margin-bottom: 8px; }
+  .name-form { display: flex; gap: 8px; }
+  .name-form input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 1rem;      /* 16px+ keeps iOS from zooming on focus */
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 2px solid var(--tile-border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .name-form input:focus { outline: none; border-color: var(--accent); }
+  .name-form button {
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 16px;
+    font-size: 0.95rem;
+  }
+  /* Unnamed top-10 finisher: the box glows gold and a shine sweeps
+     across the input so the name form isn't missed. */
+  .claim-hint { color: var(--text); font-size: 0.9rem; margin-bottom: 8px; }
+  .rank-box.claim {
+    box-shadow: 0 0 0 2px var(--gold);
+    animation: claimGlow 1.8s ease-in-out infinite;
+  }
+  .rank-box.claim input {
+    border-color: var(--gold);
+    background-image: linear-gradient(105deg, transparent 35%, var(--hint-glow) 50%, transparent 65%);
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    animation: claimShine 2.6s ease-in-out infinite;
+  }
+  .rank-box.claim .name-form button { background: var(--gold); color: #1a1d27; }
+  .rank-box.claim:focus-within,
+  .rank-box.claim:focus-within input { animation: none; }
+  @keyframes claimGlow {
+    0%, 100% { box-shadow: 0 0 0 2px var(--gold), 0 0 8px var(--hint-glow); }
+    50%      { box-shadow: 0 0 0 2px var(--gold), 0 0 24px var(--gold); }
+  }
+  @keyframes claimShine {
+    0%       { background-position: 120% 0; }
+    60%,100% { background-position: -20% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rank-box.claim, .rank-box.claim input { animation: none; }
+  }
+  .name-error { color: var(--red); font-size: 0.8rem; margin-top: 6px; }
+  .name-error:empty { display: none; }
+  .name-saved { color: var(--text); font-size: 0.9rem; }
+  .link-btn {
+    background: transparent;
+    color: var(--accent);
+    font-size: 0.85rem;
+    padding: 2px 4px;
+    text-decoration: underline;
+  }
+
+  /* Header buttons: sound on the left, stats on the right */
+  #stats-btn, #sound-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    font-size: 1.35rem;
+    padding: 6px 8px;
+    line-height: 1;
+  }
+  #stats-btn { right: 6px; }
+  #sound-btn { left: 6px; }
+  #stats-btn:active, #sound-btn:active { transform: translateY(-50%) scale(0.92); }
+
+  /* ---------- Stats & Top 10 screen (and the past puzzles list) ---------- */
+  #stats-overlay, #past-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--overlay-dim);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 110;            /* above the results modal it can open from */
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #stats-overlay.visible, #past-overlay.visible { opacity: 1; pointer-events: auto; }
+  #stats-card, #past-card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--surface-2);
+    border-radius: 20px;
+    padding: 20px 18px 18px;
+    width: min(calc(100vw - 32px), 400px);
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+  #stats-close, #past-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 1.3rem;
+    padding: 4px 8px;
+  }
+  .tabs { display: flex; gap: 6px; margin: 0 36px 16px 0; }
+  .tab {
+    flex: 1;
+    background: var(--surface-2);
+    color: var(--text-dim);
+    padding: 9px 6px;
+    font-size: 0.9rem;
+  }
+  .tab.active { background: var(--accent); color: #fff; }
+  .tab[hidden], .tab-panel[hidden] { display: none; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .stat-num { font-size: 1.6rem; font-weight: 800; color: var(--text); line-height: 1.1; }
+  .stat-label {
+    font-size: 0.66rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-top: 2px;
+  }
+  .stat-note { color: var(--text-dim); font-size: 0.85rem; text-align: center; margin: 4px 0; }
+  .stat-note b { color: var(--text); }
+  .section-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin: 18px 0 2px;
+  }
+  .section-sub { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 8px; }
+  .empty-note { color: var(--text-dim); font-size: 0.9rem; text-align: center; padding: 18px 8px; }
+
+  /* Past puzzles list: one row per day, newest first */
+  .past-title { font-size: 1.2rem; margin: 2px 36px 4px 0; color: var(--text); }
+  .past-sub { color: var(--text-dim); font-size: 0.8rem; margin-bottom: 14px; }
+  .past-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background: var(--surface-2);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.95rem;
+  }
+  .past-row:active { transform: scale(0.98); }
+  .past-row.current { border-color: var(--accent); }
+  .past-num { font-weight: 800; min-width: 3.2em; }
+  .past-date { flex: 1; color: var(--text-dim); }
+  .past-res { font-weight: 700; color: var(--green); white-space: nowrap; }
+  .past-res.todo { color: var(--text-dim); font-weight: 600; }
+
+  /* Tier distribution: one column per tier */
+  .dist { display: flex; align-items: flex-end; gap: 2px; height: 104px; }
+  .dist-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+  }
+  .dist-count { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 2px; min-height: 1em; }
+  .dist-bar {
+    width: 100%;
+    max-width: 44px;
+    background: var(--tile-border);
+    border-radius: 4px 4px 0 0;
+  }
+  .dist-col.today .dist-bar { background: var(--accent); }
+  .dist-col.today .dist-count { color: var(--text); font-weight: 700; }
+  .dist-labels { display: flex; gap: 2px; border-top: 1px solid var(--tile-border); padding-top: 3px; }
+  .dist-labels span { flex: 1; text-align: center; font-size: 0.7rem; color: var(--text-dim); }
+
+  /* Recent-form line chart */
+  .trend-wrap { position: relative; }
+  .trend-wrap svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+  .trend-legend { display: flex; gap: 14px; font-size: 0.75rem; color: var(--text-dim); margin-top: 6px; }
+  .trend-legend i {
+    display: inline-block;
+    width: 14px;
+    height: 0;
+    border-top: 2px solid var(--accent);
+    vertical-align: middle;
+    margin-right: 5px;
+  }
+  .trend-legend i.avg { border-top: 2px dashed var(--text-dim); }
+  .trend-tip {
+    position: absolute;
+    top: -6px;
+    transform: translate(-50%, -100%);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 0.75rem;
+    padding: 5px 8px;
+    border-radius: 8px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  }
+  .trend-tip[hidden] { display: none; }
+
+  /* Today's top 10 */
+  .board { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  .board td { padding: 8px 4px; border-bottom: 1px solid var(--surface-2); }
+  .board td.rk { width: 2.2em; color: var(--text-dim); font-weight: 700; text-align: center; }
+  .board td.nm { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+  .board td.nm.anon { color: var(--text-dim); font-weight: 400; font-style: italic; }
+  .board td.sc { text-align: right; white-space: nowrap; color: var(--gold); font-weight: 700; }
+  .board td.tm { text-align: right; white-space: nowrap; color: var(--text-dim); width: 3.6em; }
+  .board tr.me td { background: var(--surface-2); }
+  .board tr.me td:first-child { border-radius: 8px 0 0 8px; }
+  .board tr.me td:last-child { border-radius: 0 8px 8px 0; }
+  .board-foot { color: var(--text-dim); font-size: 0.8rem; text-align: center; margin-top: 12px; }
+  .board-me { text-align: center; color: var(--text); font-weight: 600; margin-top: 12px; }
+
+  /* ---------- Falling leaves / snow (results screen, in season) ---------- */
+  .leaf {
+    position: fixed;
+    top: -60px;
+    left: var(--x);
+    font-size: var(--size);
+    z-index: 150;
+    pointer-events: none;
+    user-select: none;
+    animation: leafFall var(--dur) linear var(--delay) forwards;
+    opacity: 0;
+  }
+  .leaf span {
+    display: inline-block;
+    animation: leafSway calc(var(--dur) / 3) ease-in-out var(--delay) infinite alternate;
+  }
+  @keyframes leafFall {
+    0%   { opacity: 0;   transform: translateY(0) rotate(0deg); }
+    8%   { opacity: 1; }
+    85%  { opacity: 1; }
+    100% { opacity: 0;   transform: translateY(calc(100dvh + 120px)) rotate(var(--spin)); }
+  }
+  @keyframes leafSway {
+    from { transform: translateX(calc(var(--sway) * -1)) rotate(-18deg); }
+    to   { transform: translateX(var(--sway)) rotate(18deg); }
+  }
+  .leaf.snow {
+    color: #fff;
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
+  }
+  .leaf.snow .dot {
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .leaf { display: none; }
+    #timer.low { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <button id="sound-btn" aria-label="Sound on" aria-pressed="true">🔊</button>
+    <h1 class="logo" data-text="BookEnd">BookEnd</h1>
+    <button id="stats-btn" aria-label="Your stats and today's top 10">📊</button>
+  </header>
+
+  <div class="puzzle-meta" id="puzzle-meta"><!-- "Puzzle #N · date" injected by JS --></div>
+  <div class="pill" id="practice-pill" hidden><!-- "Past Puzzle #N · Practice" via JS --></div>
+
+  <!-- THE GAME: one short column, so it all fits above a phone keyboard -->
+  <main id="board">
+    <div class="round-label" id="round-label">Round 1 of 4</div>
+
+    <div class="pair-row">
+      <div id="timer" aria-live="off"><span>⏱</span><span id="timer-num">15</span></div>
+      <div class="pair" id="pair" aria-live="polite">
+        <span class="tile given" id="pair-start"></span>
+        <span class="pair-dots" aria-hidden="true">•••</span>
+        <span class="tile given" id="pair-end"></span>
+      </div>
+      <div id="score" aria-label="Points"><span>⭐</span><span id="score-num">0</span></div>
+    </div>
+
+    <div class="time-bar" aria-hidden="true"><div id="time-fill"></div></div>
+
+    <div class="type-zone">
+      <div class="typed-row" id="typed-row"></div>
+      <div class="banner" id="banner" hidden></div>
+    </div>
+
+    <div class="msg" id="msg" aria-live="assertive"></div>
+
+    <div class="action-row">
+      <div class="pips" id="pips" aria-label="4 words adds 3 seconds">
+        <i></i><i></i><i></i><i></i><span class="pips-label">+3s</span>
+      </div>
+      <button id="submit-btn" type="button" tabindex="-1">Enter ↵</button>
+    </div>
+
+    <div class="last-row" id="last-row" aria-hidden="true"></div>
+    <div class="found" id="found"></div>
+  </main>
+
+  <!-- AFTER THE RUN: what stays on the page once the results modal closes -->
+  <section id="done-panel" hidden>
+    <div class="done-score"><span id="done-points">0</span><small>pts</small></div>
+    <div class="recap" id="done-recap"></div>
+    <button id="show-results">🎉 Show results</button>
+  </section>
+
+  <footer id="tagline">
+    <!-- Unhidden by JS once today's puzzle is finished (see §2b) -->
+    <button id="footer-past-btn" hidden>⏪ Play past puzzles</button>
+    A new puzzle every day <span id="tagline-emoji">✨</span>
+  </footer>
+
+  <!-- Invisible input: gives us keyboard events on mobile & desktop alike.
+       The form makes a phone keyboard's Go/Enter key submit the word. -->
+  <form id="ghost-form" autocomplete="off">
+    <input id="ghost-input" type="text" autocomplete="off" autocorrect="off"
+           autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+           aria-label="Type a word">
+  </form>
+
+  <!-- Transient toast messages -->
+  <div id="toast"></div>
+
+  <!-- INTRO SCREEN — shown before play begins so the instructions can
+       be read calmly; the clock only starts once START is pressed. -->
+  <div id="intro-overlay">
+    <div id="intro-card">
+      <img src="apple-touch-icon.png" alt="" class="intro-icon">
+      <h1 class="logo" data-text="BookEnd">BookEnd</h1>
+      <div class="intro-meta" id="intro-meta"><!-- "Puzzle #N · date" via JS --></div>
+      <p class="instructions">
+        <strong>FIRST TO LAST,<br>BEAT THE CLOCK.</strong>
+        <br><br>
+        - Type words that start with the first letter and end with the second:
+      </p>
+      <!-- Mini demo: the two letters, then a word that fits them -->
+      <div class="demo" aria-hidden="true">
+        <div class="demo-row">
+          <span class="demo-tile b">C</span><span class="demo-dots">•••</span><span class="demo-tile b">T</span>
+        </div>
+        <div class="demo-link">▼</div>
+        <div class="demo-row">
+          <span class="demo-tile g">C</span><span class="demo-tile t">A</span><span class="demo-tile t">R</span><span class="demo-tile t">R</span><span class="demo-tile t">O</span><span class="demo-tile g">T</span>
+        </div>
+      </div>
+      <p class="instructions">
+        - Words need 4+ letters.
+        <br><br>
+        - Longer words score more.
+      </p>
+      <!-- Today's global average, filled in async from the stats
+           database; stays empty (and invisible) if unreachable -->
+      <div id="avg-line" class="avg-line"></div>
+      <button id="start-btn" disabled>Loading…</button>
+      <button id="intro-stats-btn">📊 Your stats · 🏆 Today's top 10</button>
+      <button id="intro-past-btn">⏪ Play past puzzles</button>
+      <a class="sister-link" href="https://dailywordflow.com">From the makers of <b>WordFlow</b> ›</a>
+    </div>
+  </div>
+
+  <!-- RESULTS MODAL -->
+  <div id="modal-overlay">
+    <div id="victory-modal" role="dialog" aria-modal="true">
+      <h2>🎉 Time's Up!</h2>
+      <p id="win-sub">You finished today's BookEnd.</p>
+      <!-- Points and (for today's puzzle) the day streak, side by side.
+           The streak is the come-back-tomorrow hook, so it is always
+           shown, even at 1. Past puzzles hide it: they don't count. -->
+      <div class="win-stats">
+        <div class="win-stat">
+          <div class="final-num" id="final-points">0</div>
+          <div class="final-label">Points ⭐</div>
+        </div>
+        <div class="win-stat" id="win-streak-stat" hidden>
+          <div class="final-num" id="final-streak">0</div>
+          <div class="final-label">Day streak 🔥</div>
+        </div>
+      </div>
+      <!-- Each line stays empty (and hidden) until it has data -->
+      <div class="win-line gold" id="win-tier"></div>
+      <div class="vs-average" id="vs-average"></div>
+      <div class="win-line" id="win-percentile"></div>
+      <div class="win-line gold" id="win-best"></div>
+      <div class="rank-box" id="rank-box"></div>
+      <div class="recap" id="win-recap"></div>
+      <button id="share-btn">📤 Share Result</button>
+      <button id="open-stats-win">📊 Stats &amp; Top 10</button>
+      <button id="past-btn">⏪ Play past puzzles</button>
+      <button id="close-modal">Close</button>
+      <a class="sister-link" href="https://dailywordflow.com">Now try today's <b>WordFlow</b> ›</a>
+    </div>
+  </div>
+
+  <!-- PAST PUZZLES: listed by JS. Only once today's puzzle is finished (see §2b). -->
+  <div id="past-overlay">
+    <div id="past-card" role="dialog" aria-modal="true" aria-label="Past puzzles">
+      <button id="past-close" aria-label="Close">✕</button>
+      <h2 class="past-title">Past puzzles</h2>
+      <div class="past-sub">Just for fun. These don't change your stats, streak, or the Top 10.</div>
+      <div id="past-list"></div>
+    </div>
+  </div>
+
+  <!-- STATS & TOP 10 -->
+  <div id="stats-overlay">
+    <div id="stats-card" role="dialog" aria-modal="true" aria-label="Stats and leaderboard">
+      <button id="stats-close" aria-label="Close">✕</button>
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="mine" aria-selected="true">📊 Your stats</button>
+        <button class="tab" role="tab" data-tab="board" aria-selected="false">🏆 Top 10</button>
+      </div>
+      <div class="tab-panel" id="panel-mine" role="tabpanel"></div>
+      <div class="tab-panel" id="panel-board" role="tabpanel" hidden></div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+
+/* ==============================================================
+   1. DAILY PUZZLE DATA
+   --------------------------------------------------------------
+   PUZZLES is an ORDERED ROTATION, one entry per day starting at
+   LAUNCH_DATE, flipping every night at MIDNIGHT US EASTERN TIME
+   (see §2). When the list runs out it cycles back to the start, so
+   the game never breaks; append more days to extend the rotation.
+
+   Each day is four letter pairs, one per round: "CT" means words
+   that start with C and end with T. The four are paced as
+     round 1  a warm-up with lots of short everyday words
+     round 2  medium
+     round 3  tricky: fewer words fit
+     round 4  a finale rich in long words (-ING, -TION, -ED ...)
+   Endings in S are left out (plurals make them a chore), and no day
+   repeats a first letter or a last letter.
+
+   HOW TO ADD DAYS
+   1. Append entries at the END. Never reorder or edit a day that
+      has already been served: the date-to-day mapping is positional.
+   2. Run `python3 tools/build_words.py --check`. It confirms every
+      pair has a word file in words/ with enough everyday words.
+   ============================================================== */
+const LAUNCH_DATE = "2026-12-12";   // day 1 of the rotation (Eastern date)
+
+const PUZZLES = [
+  ["SE", "WR", "CK", "BG"],
+  ["PT", "BR", "NY", "RN"],
+  ["SK", "TR", "OT", "EY"],
+  ["BT", "SR", "EL", "UD"],
+  ["DE", "TL", "SC", "ET"],
+  ["WE", "SY", "GN", "DG"],
+  ["LE", "CY", "IL", "AT"],
+  ["MT", "HY", "SM", "AG"],
+  ["LT", "CR", "UE", "AN"],
+  ["HE", "AR", "MA", "RD"],
+  ["BE", "MR", "PC", "AY"],
+  ["ST", "FY", "VE", "CG"],
+  ["FT", "RY", "OR", "PD"],
+  ["RT", "DR", "WH", "IN"],
+  ["FL", "DY", "KE", "SD"],
+  ["PE", "HR", "UT", "CN"],
+  ["CE", "PR", "GL", "IT"],
+  ["FE", "PY", "AC", "TG"],
+  ["RE", "CL", "SH", "EN"],
+  ["SP", "LR", "PM", "AE"],
+  ["GE", "PL", "HK", "FG"],
+  ["WT", "MY", "AL", "EE"],
+  ["SL", "LY", "TK", "DN"],
+  ["HT", "GR", "ON", "PG"],
+  ["NE", "RR", "VY", "CD"],
+  ["CT", "BL", "JE", "RG"],
+  ["TE", "BY", "CP", "PN"],
+  ["BK", "FR", "CA", "IE"],
+  ["DT", "ML", "FH", "IY"],
+  ["ME", "TY", "BH", "SG"],
+  ["BK", "HY", "WH", "AE"],
+  ["PT", "CR", "KE", "FG"],
+  ["SK", "AR", "UT", "EE"],
+  ["BT", "MR", "GL", "DN"],
+  ["DE", "FY", "AC", "PG"],
+  ["WE", "RY", "SH", "CD"],
+  ["LE", "DR", "PM", "RG"],
+  ["MT", "DY", "HK", "PN"],
+  ["LT", "HR", "AL", "BG"],
+  ["HE", "PR", "TK", "IY"],
+  ["BE", "PY", "ON", "SG"],
+  ["ST", "CL", "VY", "IE"],
+  ["FT", "LR", "JE", "RN"],
+  ["RT", "PL", "CP", "EY"],
+  ["FL", "MY", "CK", "UD"],
+  ["PE", "LY", "FH", "ET"],
+  ["CE", "GR", "BH", "DG"],
+  ["FE", "RR", "CA", "AT"],
+  ["RE", "BL", "NY", "AG"],
+  ["SP", "BY", "OT", "AN"],
+  ["GE", "WR", "EL", "RD"],
+  ["WT", "ML", "SC", "AY"],
+  ["SL", "TY", "GN", "CG"],
+  ["HT", "FR", "IL", "PD"],
+  ["NE", "BR", "SM", "IN"],
+  ["CT", "TR", "UE", "SD"],
+  ["TE", "SR", "MA", "CN"],
+  ["SE", "TL", "PC", "IT"],
+  ["DT", "SY", "VE", "TG"],
+  ["ME", "CY", "OR", "EN"]
+];
+
+/* The rules of a run. */
+const ROUNDS = 4;
+const ROUND_MS = 15000;     // each round's clock
+const BONUS_WORDS = 4;      // this many words in a round...
+const BONUS_MS = 3000;      // ...adds this much to that round, once
+const READY_MS = 2300;      // "get ready" before round 1
+const BREAK_MS = 2300;      // breather between rounds
+const FINAL_MS = 1800;      // last crown flash before the results
+const LOW_MS = 3000;        // final seconds: the timer pulses and ticks
+const MIN_LEN = 4;          // must match tools/build_words.py
+const MAX_LEN = 16;
+
+/* Daily tiers: fixed point thresholds, best first. */
+const TIERS = [[200, "💎", "Diamond"], [130, "🥇", "Gold"], [80, "🥈", "Silver"], [40, "🥉", "Bronze"]];
+
+/* The game's live address, and its sister game's. */
+const GAME_URL = "https://dailybookend.com";
+const SHARE_DOMAIN = "dailybookend.com";
+
+/* ==============================================================
+   2. DATE-PARSING & PUZZLE-SELECTION LOGIC
+   --------------------------------------------------------------
+   The daily rollover is pinned to MIDNIGHT US EASTERN TIME, so the
+   entire world flips to the new puzzle at the same instant, exactly
+   as WordFlow does. Intl.DateTimeFormat with "America/New_York"
+   handles EST vs EDT; "en-CA" just formats dates as YYYY-MM-DD.
+   ============================================================== */
+
+/** Returns today's date key IN US EASTERN TIME, e.g. "2026-12-11". */
+function getEasternDateKey(d = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(d);
+}
+
+/** Whole days between two "YYYY-MM-DD" keys (exact: both parse as
+    UTC midnight, so the difference is always a multiple of 24h). */
+function daysBetween(fromKey, toKey) {
+  return Math.round((Date.parse(toKey) - Date.parse(fromKey)) / 86400000);
+}
+
+/** The puzzle served on a given Eastern date key. */
+function puzzleFor(key) {
+  // Clamp at 0 so a pre-launch date (or a badly skewed clock) still
+  // gets puzzle #1 instead of a negative index.
+  const offset = Math.max(0, daysBetween(LAUNCH_DATE, key));
+  return {
+    number: offset + 1,
+    pairs: PUZZLES[offset % PUZZLES.length]
+  };
+}
+
+/* ==============================================================
+   2b. PAST PUZZLES
+   --------------------------------------------------------------
+   Once today's puzzle is finished, "Play past puzzles" lists every
+   day back to #1 (today included, to play again), each opening as
+   ?day=YYYY-MM-DD with the pairs that day served. The parameter is
+   honored only for a real date from LAUNCH_DATE up to today, and
+   only once today's puzzle is finished on this device. Anything
+   else is dropped from the URL and today's puzzle loads as usual.
+   A past play is practice: it never touches the global average,
+   the Top 10, or personal stats and streaks, and it is not saved
+   mid-run. Best scores are kept in `bookend-past` as
+   { "YYYY-MM-DD": points }.
+   ============================================================== */
+const todayKey = getEasternDateKey();   // the real Eastern date, always
+const PAST_RESULTS_KEY = "bookend-past";
+
+function finishedTodayOnThisDevice() {
+  try {   // HISTORY_KEY (§9) isn't initialized yet this early in the script
+    const h = JSON.parse(localStorage.getItem("bookend-history")) || {};
+    return !!(h[todayKey] && Number.isInteger(h[todayKey].s));
+  } catch (e) { return false; }
+}
+
+/** The past date being played, or null for today's puzzle. */
+const PAST_DAY = (() => {
+  const day = new URLSearchParams(location.search).get("day");
+  if (!day) return null;
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(day) && !isNaN(Date.parse(day)) &&
+               new Date(day).toISOString().slice(0, 10) === day;   // no Feb 30
+  if (real && daysBetween(LAUNCH_DATE, day) >= 0 && daysBetween(day, todayKey) >= 0 &&
+      finishedTodayOnThisDevice()) return day;
+  try { history.replaceState(null, "", location.pathname); } catch (e) { /* ok */ }
+  return null;
+})();
+
+function loadPastResults() {
+  try {
+    const r = JSON.parse(localStorage.getItem(PAST_RESULTS_KEY));
+    return r && typeof r === "object" && !Array.isArray(r) ? r : {};
+  } catch (e) { return {}; }
+}
+
+/* ==============================================================
+   3. GAME STATE & LOCAL-STORAGE PERSISTENCE
+   --------------------------------------------------------------
+   Today's run is saved after every word and every phase change.
+
+   THE RUN IS LOCKED TO THE WALL CLOCK FROM THE FIRST PRESS OF
+   START. state.run.end is the real time the current phase ends;
+   every later phase is chained off it. Reloading, closing the tab
+   or switching apps does not pause anything: on return the run is
+   fast-forwarded to wherever the clock has got to, and if all four
+   rounds have run out, that was the run. This is what stops a
+   player pressing START to read the four letter pairs, reloading,
+   and replaying with a head start. Only this first run counts for
+   the streak, the global average and the Top 10.
+   ============================================================== */
+const puzzleKey = PAST_DAY || todayKey;   // the date of the puzzle on screen
+const puzzle = puzzleFor(puzzleKey);
+const STORAGE_KEY = PAST_DAY ? null : "bookend-state";   // past plays aren't saved mid-run
+
+let state = {
+  date: puzzleKey,
+  sig: puzzle.pairs.join("-"),   // identifies WHICH pairs this state belongs to
+  run: null,          // { round, phase: "ready" | "play" | "break", end } once START is pressed
+  rounds: puzzle.pairs.map(() => ({ words: [], bank: false })),   // words in typed order; bank = +3s earned
+  completed: false,
+  reported: false,    // today's result added to the global counters
+  scoreSent: false    // today's result written to the leaderboard
+};
+
+/** Load saved progress, but ONLY if it belongs to today's puzzle. */
+function loadState() {
+  if (!STORAGE_KEY) return;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    // Stale state from a previous day, or from different pairs (the
+    // puzzle list was edited)? Discard it: fresh start.
+    if (saved.date !== puzzleKey || saved.sig !== state.sig) {
+      localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
+    const r = saved.run;
+    if (r && Number.isInteger(r.round) && r.round >= 0 && r.round < ROUNDS &&
+        ["ready", "play", "break"].includes(r.phase) && typeof r.end === "number") {
+      state.run = { round: r.round, phase: r.phase, end: r.end };
+    }
+    state.completed = !!saved.completed && !!state.run;
+    state.reported = !!saved.reported;
+    state.scoreSent = !!saved.scoreSent;
+    state.rounds.forEach((rd, i) => {
+      const s = saved.rounds && saved.rounds[i];
+      if (!s || !Array.isArray(s.words)) return;
+      rd.words = s.words.filter(w => typeof w === "string" && /^[a-z]{4,16}$/.test(w));
+      rd.bank = !!s.bank;
+    });
+  } catch (e) { /* Corrupt storage: start fresh. */ }
+}
+
+function saveState() {
+  if (!STORAGE_KEY) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { /* Storage unavailable (private mode etc.): play on. */ }
+}
+
+/* ==============================================================
+   4. DICTIONARY
+   --------------------------------------------------------------
+   One small text file per letter pair, built by
+   tools/build_words.py: words/ct.txt holds every valid word for
+   C...T. Line 1 is the everyday words, most common first (the only
+   ones ever shown under "Missed"); line 2 is everything else. The
+   four files for the day are fetched on page load and turned into
+   Sets, so checking a word is instant and never touches the
+   network. START stays disabled until they are in.
+   ============================================================== */
+const dict = puzzle.pairs.map(() => null);   // per round: { all: Set, common: [] }
+let dictReady = false;
+
+async function loadDictionary() {
+  const got = await Promise.all(puzzle.pairs.map(async pair => {
+    const res = await fetch(`words/${pair.toLowerCase()}.txt`);
+    if (!res.ok) throw new Error("words");
+    const [common, rest] = (await res.text()).split("\n");
+    const list = s => (s || "").split(" ").filter(Boolean);
+    return { common: list(common), all: new Set(list(common).concat(list(rest))) };
+  }));
+  got.forEach((d, i) => { dict[i] = d; });
+  dictReady = true;
+}
+
+/* ==============================================================
+   5. SCORING
+   --------------------------------------------------------------
+   Rising ramp: letters 1 to 4 are worth 1 point each, then the 5th
+   is worth 2, the 6th 3, the 7th 4, and so on. So 4 letters = 4,
+   5 = 6, 6 = 9, 7 = 13, 8 = 18, 9 = 24, 10 = 31.
+   Crown word: when a round ends, its longest word (the first one
+   typed, if tied) scores double.
+   ============================================================== */
+/** Points for the letter at 0-based position i. */
+const letterPoints = i => (i < 4 ? 1 : i - 2);
+function wordPoints(len) {
+  let p = 0;
+  for (let i = 0; i < len; i++) p += letterPoints(i);
+  return p;
+}
+/** A round's crown word: its longest, earliest if tied. Null if none. */
+function crownOf(words) {
+  let best = null;
+  words.forEach(w => { if (!best || w.length > best.length) best = w; });
+  return best;
+}
+/** A finished round's points, crown bonus included. */
+function roundPoints(words) {
+  const crown = crownOf(words);
+  return words.reduce((sum, w) => sum + wordPoints(w.length), 0) +
+         (crown ? wordPoints(crown.length) : 0);
+}
+/** True once round i's clock has run out (its crown has been paid). */
+function roundOver(i) {
+  const r = state.run;
+  return state.completed || (!!r && (i < r.round || (i === r.round && r.phase === "break")));
+}
+/** The score on screen: crown bonuses count only for finished rounds. */
+function currentPoints() {
+  return state.rounds.reduce((sum, rd, i) => sum + (roundOver(i)
+    ? roundPoints(rd.words)
+    : rd.words.reduce((s, w) => s + wordPoints(w.length), 0)), 0);
+}
+function totalWords() { return state.rounds.reduce((n, rd) => n + rd.words.length, 0); }
+/** Longest crown word of the whole run (first found if tied), or "". */
+function bestCrown() {
+  return state.rounds.map(rd => crownOf(rd.words) || "")
+    .reduce((best, w) => (w.length > best.length ? w : best), "");
+}
+const tierOf = points => TIERS.find(t => points >= t[0]) || null;
+
+/* ==============================================================
+   6. SOUND (Web Audio, no files)
+   --------------------------------------------------------------
+   Every sound is a short synthesized tone. The context is created
+   on the first tap (browsers require a gesture). The 🔊 button in
+   the header mutes everything; the choice is remembered.
+   ============================================================== */
+const SOUND_KEY = "bookend-sound";
+let soundOn = true;
+try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { /* ok */ }
+let audio = null;
+
+function audioCtx() {
+  if (!soundOn) return null;
+  try {
+    if (!audio) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audio = new Ctx();
+    }
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  } catch (e) { return null; }
+}
+
+function tone(freq, delay, dur, type, vol) {
+  const a = audioCtx();
+  if (!a) return;
+  const t = a.currentTime + delay;
+  const osc = a.createOscillator(), gain = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(a.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.03);
+}
+
+/* A major pentatonic scale from C5: each letter of a word plays the
+   next note up, so a longer word climbs higher. */
+const SCALE = [0, 2, 4, 7, 9];
+const noteFreq = i => 523.25 * Math.pow(2, (SCALE[i % 5] + 12 * Math.floor(i / 5)) / 12);
+const LETTER_STEP = 0.055;   // seconds between letters, sound and animation alike
+
+const sfx = {
+  word(len) { for (let i = 0; i < len; i++) tone(noteFreq(i), i * LETTER_STEP, 0.16, "triangle", 0.1); },
+  bad()     { tone(150, 0, 0.16, "sawtooth", 0.05); },
+  bonus()   { tone(880, 0, 0.09, "square", 0.045); tone(1318.5, 0.085, 0.18, "square", 0.045); },
+  tick()    { tone(1040, 0, 0.045, "sine", 0.05); },
+  go()      { tone(659.25, 0, 0.14, "triangle", 0.1); },
+  buzzer()  { tone(330, 0, 0.16, "triangle", 0.1); tone(220, 0.15, 0.3, "triangle", 0.1); },
+  crown()   { [3, 4, 5, 7].forEach((n, k) => tone(noteFreq(n), 0.3 + k * 0.07, 0.22, "triangle", 0.08)); }
+};
+
+const soundBtn = document.getElementById("sound-btn");
+function renderSoundBtn() {
+  soundBtn.textContent = soundOn ? "🔊" : "🔇";
+  soundBtn.setAttribute("aria-label", soundOn ? "Sound on" : "Sound off");
+  soundBtn.setAttribute("aria-pressed", soundOn);
+}
+soundBtn.addEventListener("click", () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) { /* ok */ }
+  renderSoundBtn();
+  if (soundOn) sfx.go();
+  refocus();
+});
+renderSoundBtn();
+
+/* ==============================================================
+   7. RENDERING THE PLAY AREA
+   ============================================================== */
+const $ = id => document.getElementById(id);
+const boardEl = $("board");
+const ghostInput = $("ghost-input");
+const toastEl = $("toast");
+const typedRow = $("typed-row");
+const bannerEl = $("banner");
+const msgEl = $("msg");
+const timerEl = $("timer");
+const timeFill = $("time-fill");
+const scoreEl = $("score");
+const pairStart = $("pair-start");
+const pairEnd = $("pair-end");
+const pipsEl = $("pips");
+const lastRow = $("last-row");
+const foundEl = $("found");
+
+/** Tiny DOM helper. Text always goes in via textContent, never as
+    HTML, because leaderboard names are typed by other players. */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+
+let typed = "";            // the word being typed, uppercase
+let shownPair = "";        // the pair currently on the two big tiles
+let bonusFlashUntil = 0;   // the timer shows "+3s!" until this time
+
+const inPlay = () => !!state.run && !state.completed && state.run.phase === "play";
+
+/** Puts a pair on the two big tiles, flipping them in when it changes. */
+function showPair(pair) {
+  if (pair === shownPair) return;
+  shownPair = pair;
+  [[pairStart, pair[0]], [pairEnd, pair[1]]].forEach(([tile, ch]) => {
+    tile.textContent = ch;
+    tile.classList.remove("flip", "lit");
+    void tile.offsetWidth;          // restart the animation
+    tile.classList.add("flip");
+  });
+}
+
+/** The word being typed. The first tile goes green when it matches the
+    round's first letter, the last tile when it matches the last, and
+    the big letters above light up to match. */
+function renderTyped() {
+  typedRow.textContent = "";
+  const [first, last] = shownPair;
+  const n = typed.length;
+  typedRow.style.setProperty("--n", Math.max(n, 1));
+  if (!n) typedRow.append(el("span", "type-hint", "Type a word"));
+  const startOk = n > 0 && typed[0] === first;
+  const endOk = n > 1 && typed[n - 1] === last;
+  for (let i = 0; i < n; i++) {
+    const ok = (i === 0 && startOk) || (i === n - 1 && endOk);
+    typedRow.append(el("span", "tile typed" + (ok ? " ok" : ""), typed[i]));
+  }
+  pairStart.classList.toggle("lit", startOk);
+  pairEnd.classList.toggle("lit", endOk);
+}
+
+function renderScore(pop) {
+  $("score-num").textContent = currentPoints();
+  if (pop) {
+    scoreEl.classList.add("pop");
+    setTimeout(() => scoreEl.classList.remove("pop"), 200);
+  }
+}
+
+function renderPips() {
+  const rd = state.rounds[state.run ? state.run.round : 0];
+  const n = state.run && state.run.phase === "play" ? rd.words.length : 0;
+  pipsEl.querySelectorAll("i").forEach((pip, i) => pip.classList.toggle("on", i < n));
+  pipsEl.classList.toggle("full", n >= BONUS_WORDS);
+}
+
+/** This round's words so far, newest first. */
+function renderFound() {
+  foundEl.textContent = "";
+  if (!state.run || state.run.phase !== "play") return;
+  state.rounds[state.run.round].words.slice().reverse().forEach(w => {
+    const chip = el("span", "chip", w.toUpperCase());
+    chip.append(el("b", null, wordPoints(w.length)));
+    foundEl.append(chip);
+  });
+}
+
+/** The word just scored: green tiles flip in left to right while the
+    points for each letter (+1 +1 +1 +1 +2 +3 ...) pop off them. */
+function showLastWord(word) {
+  lastRow.textContent = "";
+  lastRow.classList.toggle("tight", word.length > 10);
+  [...word.toUpperCase()].forEach((ch, i) => {
+    const tile = el("span", "mini", ch);
+    tile.style.animationDelay = `${i * LETTER_STEP}s`;
+    const pop = el("span", "pop", `+${letterPoints(i)}`);
+    pop.style.animationDelay = `${i * LETTER_STEP}s`;
+    tile.append(pop);
+    lastRow.append(tile);
+  });
+  const total = el("span", "last-total", `+${wordPoints(word.length)}`);
+  total.style.animationDelay = `${word.length * LETTER_STEP}s`;
+  lastRow.append(total);
+}
+
+let msgTimer = null;
+function showMsg(text) {
+  msgEl.textContent = text;
+  clearTimeout(msgTimer);
+  if (text) msgTimer = setTimeout(() => { msgEl.textContent = ""; }, 1600);
+}
+
+/** The countdown number and bar. Returns the whole seconds left. */
+let lastTickSec = null;
+function renderClock() {
+  const r = state.run;
+  const playing = !!r && r.phase === "play" && !state.completed;
+  const now = Date.now();
+  let secs = ROUND_MS / 1000, fill = 1, low = false;
+  if (playing) {
+    const left = Math.max(0, r.end - now);
+    const total = ROUND_MS + (state.rounds[r.round].bank ? BONUS_MS : 0);
+    secs = Math.ceil(left / 1000);
+    fill = Math.min(1, left / total);
+    low = left <= LOW_MS;
+    // A soft tick on each of the last three seconds
+    if (low && secs >= 1 && secs !== lastTickSec) { lastTickSec = secs; sfx.tick(); }
+  } else if (r && r.phase === "break" && r.round === ROUNDS - 1) {
+    secs = 0; fill = 0;      // the last round is over; otherwise show the next round's full clock
+  }
+  const bonus = playing && now < bonusFlashUntil;
+  $("timer-num").textContent = bonus ? "+3s!" : secs;
+  timerEl.classList.toggle("bonus", bonus);
+  timerEl.classList.toggle("low", low && !bonus);
+  timeFill.classList.toggle("bonus", bonus);
+  timeFill.classList.toggle("low", low && !bonus);
+  timeFill.style.transform = `scaleX(${fill})`;
+}
+
+/** Sets the whole play area up for the phase the run is in. `live`
+    is false when catching up after a reload: no sounds then. */
+function enterPhase(live) {
+  const r = state.run;
+  const pairs = puzzle.pairs;
+  typed = "";
+  ghostInput.value = "";
+  showMsg("");
+  lastTickSec = null;
+
+  if (r.phase === "play") {
+    $("round-label").textContent = `Round ${r.round + 1} of ${ROUNDS}`;
+    showPair(pairs[r.round]);
+    bannerEl.hidden = true;
+    typedRow.hidden = false;
+    lastRow.textContent = "";
+    if (live) sfx.go();
+  } else {
+    // "ready" (before round 1) and "break" (after a round) both show a
+    // banner where the typing goes, and preview the pair coming next.
+    const next = r.phase === "ready" ? 0 : r.round + 1;
+    bannerEl.textContent = "";
+    if (r.phase === "ready") {
+      bannerEl.append(el("div", "banner-main", "Get ready…"));
+    } else {
+      const crown = crownOf(state.rounds[r.round].words);
+      bannerEl.append(el("div", "banner-main",
+        crown ? `👑 ${crown.toUpperCase()} · ×2!` : "No words that round"));
+      if (live) { sfx.buzzer(); if (crown) sfx.crown(); }
+    }
+    if (next < ROUNDS) {
+      const p = pairs[next];
+      bannerEl.append(el("div", "banner-sub", `Round ${next + 1} · ${p[0]} — ${p[1]}`));
+      $("round-label").textContent = `Round ${next + 1} of ${ROUNDS}`;
+      showPair(p);
+    } else {
+      bannerEl.append(el("div", "banner-sub", "That's time!"));
+    }
+    typedRow.hidden = true;
+    bannerEl.hidden = false;
+    lastRow.textContent = "";
+  }
+  renderTyped();
+  renderPips();
+  renderFound();
+  renderScore(r.phase === "break" && live);
+  renderClock();
+}
+
+/* ==============================================================
+   8. INPUT HANDLING
+   --------------------------------------------------------------
+   Desktop keys arrive as keydown events and are handled here, with
+   preventDefault so the same keystroke doesn't also land in the
+   hidden input. Phone keyboards send no usable key values, so they
+   type into the hidden input and its input event is used instead.
+   Enter, the phone keyboard's Go key, the Enter button and the
+   space bar all submit the word (a word can't contain a space).
+   ============================================================== */
+function setTyped(text) {
+  typed = text.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, MAX_LEN);
+  ghostInput.value = typed;      // keep both input paths in sync
+  if (msgEl.textContent) showMsg("");
+  renderTyped();
+}
+
+/** Puts focus back in the hidden input so a phone keyboard stays up. */
+function refocus() {
+  if (state.run && !state.completed && !statsOpen && !pastOpen) ghostInput.focus({ preventScroll: true });
+}
+
+document.addEventListener("keydown", e => {
+  if (!state.run || state.completed || statsOpen || pastOpen) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;   // leave shortcuts alone
+  const letter = /^[a-zA-Z]$/.test(e.key);
+  if (!letter && !["Backspace", "Enter", " "].includes(e.key)) return;
+  e.preventDefault();
+  if (!inPlay()) return;                            // between rounds: swallow it
+  if (e.key === "Backspace") setTyped(typed.slice(0, -1));
+  else if (letter) setTyped(typed + e.key);
+  else submitWord();
+});
+
+ghostInput.addEventListener("input", () => {
+  if (!inPlay()) { ghostInput.value = ""; return; }
+  const raw = ghostInput.value;
+  setTyped(raw);
+  if (/\s/.test(raw)) submitWord();   // space bar on a phone keyboard
+});
+
+$("ghost-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (inPlay()) submitWord();
+});
+
+/* The Enter button must not take focus from the hidden input, or the
+   phone keyboard would drop mid-round. */
+const submitBtn = $("submit-btn");
+["mousedown", "pointerdown"].forEach(type =>
+  [submitBtn, soundBtn].forEach(b => b.addEventListener(type, e => e.preventDefault())));
+submitBtn.addEventListener("click", () => {
+  if (inPlay()) submitWord();
+  refocus();
+});
+/* Tapping anywhere on the game brings the keyboard back. */
+boardEl.addEventListener("click", refocus);
+
+/* ==============================================================
+   9. SUBMITTING A WORD
+   ============================================================== */
+/** Null if the word scores, otherwise why not. */
+function wordProblem(w) {
+  const r = state.run;
+  const [first, last] = puzzle.pairs[r.round].toLowerCase();
+  if (w.length < MIN_LEN) return `Words need ${MIN_LEN}+ letters`;
+  if (w[0] !== first) return `Must start with ${first.toUpperCase()}`;
+  if (w[w.length - 1] !== last) return `Must end with ${last.toUpperCase()}`;
+  if (state.rounds[r.round].words.includes(w)) return "Already used";
+  if (!dict[r.round] || !dict[r.round].all.has(w)) return "Not in word list";
+  return null;
+}
+
+/** Scores the typed word, or shakes it and says why not. A rejected
+    word stays put so a one-letter typo can be fixed without retyping.
+    `quiet` is the buzzer-beater check at 0: no shake, no message. */
+function submitWord(quiet) {
+  if (!inPlay()) return;
+  const w = typed.toLowerCase();
+  if (!w) return;
+  const problem = wordProblem(w);
+  if (problem) {
+    if (quiet) return;
+    showMsg(problem);
+    sfx.bad();
+    typedRow.classList.remove("shake");
+    void typedRow.offsetWidth;
+    typedRow.classList.add("shake");
+    return;
+  }
+  const r = state.run;
+  const rd = state.rounds[r.round];
+  rd.words.push(w);
+  typed = "";
+  ghostInput.value = "";
+  showMsg("");
+  if (!quiet) { sfx.word(w.length); showLastWord(w); }
+
+  // 4-word time bank: +3 seconds on this round's clock, once.
+  if (rd.words.length === BONUS_WORDS && !rd.bank && !quiet) {
+    rd.bank = true;
+    r.end += BONUS_MS;
+    bonusFlashUntil = Date.now() + 900;
+    setTimeout(() => sfx.bonus(), w.length * LETTER_STEP * 1000);
+  }
+  saveState();
+  renderTyped();
+  renderPips();
+  renderFound();
+  renderScore(true);
+  renderClock();
+}
+
+/* ==============================================================
+   10. THE ROUND ENGINE
+   --------------------------------------------------------------
+   A run is a chain of phases, each ending at a wall-clock time:
+     ready, play 1, break, play 2, break, play 3, break, play 4, break
+   then the results. tick() runs ten times a second and steps the
+   run through every phase whose end has passed, so it behaves the
+   same whether it is called 100 ms late or ten minutes late.
+   ============================================================== */
+let ticker = null;
+
+function stepPhase(live) {
+  const r = state.run;
+  if (r.phase === "ready") {
+    r.phase = "play";
+    r.end += ROUND_MS;
+  } else if (r.phase === "play") {
+    // Buzzer beater: a valid word still in the box at 0 counts.
+    if (live) submitWord(true);
+    r.phase = "break";
+    r.end += r.round < ROUNDS - 1 ? BREAK_MS : FINAL_MS;
+  } else if (r.round < ROUNDS - 1) {
+    r.round++;
+    r.phase = "play";
+    r.end += ROUND_MS;
+  } else {
+    state.completed = true;
+  }
+}
+
+function tick() {
+  if (!state.run || state.completed) return;
+  let steps = 0;
+  while (!state.completed && Date.now() >= state.run.end) {
+    // "Live" means the page was right here when the phase ended.
+    stepPhase(steps === 0 && Date.now() - state.run.end < 1500);
+    steps++;
+  }
+  if (state.completed) { finishRun(); return; }
+  if (steps) { saveState(); enterPhase(steps === 1); }
+  renderClock();
+}
+
+function startTicker() {
+  clearInterval(ticker);
+  ticker = setInterval(tick, 100);
+}
+
+/* Coming back to the tab: catch up at once instead of on the next tick. */
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+
+/** START was pressed: the clock is now running, for good. */
+function startRun() {
+  state.run = { round: 0, phase: "ready", end: Date.now() + READY_MS };
+  saveState();
+  beginPlayScreen();
+  enterPhase(true);
+  startTicker();
+}
+
+/** Switches the page into "a run is on" mode. */
+function beginPlayScreen() {
+  document.documentElement.classList.add("playing");
+  $("done-panel").hidden = true;
+  boardEl.hidden = false;
+  fitViewport();
+  window.scrollTo(0, 0);
+}
+
+/** The last round is over: lock the result and show it. */
+function finishRun() {
+  clearInterval(ticker);
+  state.completed = true;
+  saveState();
+  ghostInput.blur();
+  winNotes = recordResult();
+  reportResult();
+  submitScore().then(loadBoard);
+  showDone();
+  showResultsModal();
+}
+
+/** The page behind the results modal: total and round-by-round recap. */
+function showDone() {
+  document.documentElement.classList.remove("playing");
+  boardEl.hidden = true;
+  $("done-panel").hidden = false;
+  $("done-points").textContent = currentPoints();
+  buildRecap($("done-recap"));
+  $("footer-past-btn").hidden = false;
+}
+
+/* Phone keyboards: iOS slides the keyboard over the page without
+   resizing it, so watch the visual viewport and drop the header
+   while the keyboard is up (html.kb), keeping the page pinned to
+   the top so the game never scrolls out from under the player. */
+function fitViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const root = document.documentElement;
+  root.classList.toggle("kb", vv.height < 520 && vv.height < window.screen.height * 0.75);
+  if (root.classList.contains("playing") && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitViewport);
+  window.visualViewport.addEventListener("scroll", fitViewport);
+}
+
+/* ==============================================================
+   11. GLOBAL DAILY STATS (Firebase Realtime Database via REST)
+   --------------------------------------------------------------
+   BookEnd shares WordFlow's Firebase project, under /bookend:
+     /bookend/daily/YYYY-MM-DD = { players: N, points: total }
+   When a player finishes today's run, both are bumped atomically
+   with the REST increment sentinel: no SDK, no accounts, no
+   personal data. The intro divides the two for today's average.
+   If nobody has finished today yet, yesterday's average is shown,
+   labelled as yesterday's. If neither day has data or the network
+   is down, the line stays empty: stats are best-effort and never
+   block the game.
+     /bookend/ref/YYYY-MM-DD/wordflow = N
+   counts arrivals from the link on WordFlow's results screen
+   (?from=wordflow), once per browser per day.
+   ============================================================== */
+const STATS_DB = "https://wordflow-30aa2-default-rtdb.firebaseio.com/bookend";
+
+/* Today's real global average, cached once loadAverage() resolves.
+   Null while in flight, if the fetch fails, or if nobody has
+   finished yet. Read before this player's own result is reported,
+   so it is the field they were actually playing against. */
+let dailyAverage = null;
+
+/** Adds this player's finished run to today's global counters, once. */
+async function reportResult() {
+  if (state.reported || PAST_DAY) return;
+  try {
+    const res = await fetch(`${STATS_DB}/daily/${todayKey}.json`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        players: { ".sv": { "increment": 1 } },
+        points: { ".sv": { "increment": currentPoints() } }
+      })
+    });
+    if (res.ok) { state.reported = true; saveState(); }
+  } catch (e) { /* offline: skip silently */ }
+}
+
+/** Fills the intro's average line (async, best-effort). */
+async function loadAverage() {
+  const line = $("avg-line");
+  try {
+    const today = await (await fetch(`${STATS_DB}/daily/${puzzleKey}.json`)).json();
+    if (today && today.players > 0) {
+      dailyAverage = today.points / today.players;
+      line.textContent = `${PAST_DAY ? "That day's" : "Today's"} global avg: ${Math.round(dailyAverage)} pts`;
+      fillAverageComparison();   // the modal may already be open (returning player)
+      return;
+    }
+    if (PAST_DAY) return;
+    const yKey = new Date(Date.parse(todayKey) - 86400000).toISOString().slice(0, 10);
+    const yest = await (await fetch(`${STATS_DB}/daily/${yKey}.json`)).json();
+    if (yest && yest.players > 0) {
+      line.textContent = `Yesterday's global avg: ${Math.round(yest.points / yest.players)} pts`;
+    }
+  } catch (e) { /* offline: leave the line empty */ }
+}
+
+/** Counts an arrival from WordFlow's link, then tidies the URL. */
+(function countReferral() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("from") !== "wordflow") return;
+  params.delete("from");
+  const rest = params.toString();
+  try { history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "")); } catch (e) { /* ok */ }
+  try {
+    if (localStorage.getItem("bookend-ref") === todayKey) return;
+    localStorage.setItem("bookend-ref", todayKey);
+  } catch (e) { return; }
+  fetch(`${STATS_DB}/ref/${todayKey}.json`, {
+    method: "PATCH",
+    body: JSON.stringify({ wordflow: { ".sv": { "increment": 1 } } })
+  }).catch(() => { /* best-effort */ });
+})();
+
+/* ==============================================================
+   12. PERSONAL HISTORY (localStorage, key `bookend-history`)
+   --------------------------------------------------------------
+   One small record per finished day, kept on this device:
+     { "2026-12-11": { n: 1, s: 118, w: 14, c: 9, lw: "chocolate",
+                       a: 96, p: 82, r: 3, f: 7 } }
+   n puzzle number, s points, w words found, c longest crown word's
+   length, lw that word, a the day's global average, p percentile,
+   r best leaderboard rank seen that day (top 10 only), f final
+   rank once the day is over (0 if it couldn't be confirmed).
+   Only n and s are guaranteed. No account and no server: this is
+   what the "Your stats" tab is built from, and it works offline.
+   ============================================================== */
+const HISTORY_KEY = "bookend-history";
+
+function loadHistory() {
+  try {
+    const h = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    return h && typeof h === "object" && !Array.isArray(h) ? h : {};
+  } catch (e) { return {}; }
+}
+
+function saveHistory(h) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); }
+  catch (e) { /* storage unavailable: stats just won't persist */ }
+}
+
+/** The finished days in a history, oldest first. */
+function historyDays(h) {
+  return Object.keys(h)
+    .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && h[k] && Number.isInteger(h[k].s))
+    .sort();
+}
+
+/** Writes the finished run where it belongs and returns the notes for
+    the results screen. Today's run goes into the history (merging
+    `extra`); a past play only keeps its best score. Idempotent, so it
+    is safe on every reload of a finished game. */
+function recordResult(extra = {}) {
+  if (!state.completed) return null;
+  const points = currentPoints();
+  if (PAST_DAY) {
+    const r = loadPastResults();
+    const before = Number.isInteger(r[PAST_DAY]) ? r[PAST_DAY] : null;
+    if (before === null || points > before) {
+      r[PAST_DAY] = points;
+      try { localStorage.setItem(PAST_RESULTS_KEY, JSON.stringify(r)); } catch (e) { /* ok */ }
+    }
+    return { streak: 0, personalBest: before !== null && points > before };
+  }
+  const h = loadHistory();
+  const crown = bestCrown();
+  const entry = Object.assign(h[todayKey] || {},
+    { n: puzzle.number, s: points, w: totalWords(), c: crown.length });
+  if (crown) entry.lw = crown;
+  Object.assign(entry, extra);
+  h[todayKey] = entry;
+  saveHistory(h);
+  const earlier = historyDays(h).filter(k => k !== todayKey).map(k => h[k].s);
+  return {
+    streak: computeStats(h).streak,
+    personalBest: earlier.length > 0 && points > Math.max(...earlier)
+  };
+}
+
+function computeStats(h) {
+  const days = historyDays(h);
+  const points = days.map(k => h[k].s);
+  let run = 0, maxStreak = 0, prev = null;
+  days.forEach(k => {
+    run = (prev && daysBetween(prev, k) === 1) ? run + 1 : 1;
+    maxStreak = Math.max(maxStreak, run);
+    prev = k;
+  });
+  // A streak is still alive if the last finished game was today or
+  // yesterday (today's puzzle may simply not be played yet).
+  const streak = prev && daysBetween(prev, todayKey) <= 1 ? run : 0;
+  // Games per tier: none, Bronze, Silver, Gold, Diamond
+  const dist = new Array(TIERS.length + 1).fill(0);
+  points.forEach(p => dist[tierIndex(p)]++);
+  const longest = days.map(k => (typeof h[k].lw === "string" ? h[k].lw : ""))
+    .reduce((best, w) => (w.length > best.length ? w : best), "");
+  return {
+    days,
+    played: days.length,
+    avg: days.length ? points.reduce((x, y) => x + y, 0) / days.length : null,
+    best: days.length ? Math.max(...points) : null,
+    longest,
+    streak,
+    maxStreak,
+    dist,
+    // Final rank only, so a day counts once it's over (see finalizeTopTen).
+    top10: days.filter(k => h[k].f >= 1 && h[k].f <= 10).length
+  };
+}
+
+/** 0 for no tier, then 1 Bronze up to 4 Diamond. */
+function tierIndex(points) {
+  const i = TIERS.findIndex(t => points >= t[0]);
+  return i < 0 ? 0 : TIERS.length - i;
+}
+
+/* ==============================================================
+   13. NAME FILTER (WordFlow's)
+   --------------------------------------------------------------
+   Leaderboard names: 2 to 12 characters, letters, numbers and
+   single spaces. Digits are read as the letters they imitate
+   (0→o, 1→i, 3→e, 4→a, 5→s, 7→t, 8→b, 9→g) and each letter of a
+   listed word may repeat, so "FUUUCK" and "5H1T" are both caught.
+
+   NAME_BLOCK_STRONG is matched ANYWHERE, spaces ignored. It is also
+   compiled into the Firebase security rules, so a name that skips
+   this page still gets refused (regenerate the rules with
+   tools/build_firebase_rules.js after editing the list).
+   NAME_BLOCK_WORD is matched only as a whole word (or the whole
+   name), because these hide inside innocent names: Cassandra,
+   Hancock, Dickens, Sussex, Grape. Spell entries with single
+   letters where the doubled spelling should also be caught.
+   ============================================================== */
+const NAME_BLOCK_STRONG = ["fuck", "fuk", "phuck", "shit", "cunt", "nigg", "fagot",
+  "bitch", "biatch", "whore", "slut", "skank", "ashole", "arsehole", "bastard",
+  "dildo", "porn", "penis", "vagina", "pusy", "jiz", "cumshot", "blowjob",
+  "handjob", "rapist", "retard", "molest", "pedophil", "paedo", "incest", "hitler",
+  "wetback", "trany", "kkk", "cocksuck", "dumbas", "jackas", "milf", "scrotum",
+  "orgasm", "balsack", "nutsack", "bolock", "tity", "bookend", "wordflow", "moderator"];
+const NAME_BLOCK_WORD = ["ass", "arse", "anal", "anus", "cock", "dick", "cum",
+  "sex", "sexy", "rape", "tit", "tits", "boob", "boobie", "clit", "prick", "piss",
+  "twat", "wank", "wanker", "spic", "chink", "kike", "gook", "coon", "negro", "dyke",
+  "fag", "homo", "nazi", "heil", "horny", "hoe", "slag", "semen", "sperm", "orgy",
+  "knob", "tosser", "boner", "wtf", "stfu", "admin", "mod"];
+
+const LEET = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g" };
+/** "ss" must appear at least twice, every other letter at least once. */
+const letterPattern = w => w.replace(/(.)\1*/g, run => run + "+");
+const STRONG_RE = new RegExp(NAME_BLOCK_STRONG.map(letterPattern).join("|"));
+const WORD_RE = new RegExp("^(" + NAME_BLOCK_WORD.map(letterPattern).join("|") + ")(e?s+)?$");
+
+/** Null if the name is fine, otherwise the message to show. */
+function nameProblem(name) {
+  if (name.length < 2 || name.length > 12) return "Use 2 to 12 characters.";
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ]*[A-Za-z0-9]$/.test(name) || name.includes("  ")) {
+    return "Letters, numbers and spaces only.";
+  }
+  const flat = name.toLowerCase().replace(/[0-9]/g, d => LEET[d]);
+  const squashed = flat.replace(/ /g, "");
+  if (STRONG_RE.test(squashed) || WORD_RE.test(squashed) ||
+      flat.split(" ").some(w => WORD_RE.test(w))) {
+    return "Please pick a different name.";
+  }
+  return null;
+}
+
+/* ==============================================================
+   14. DAILY TOP 10 (Firebase RTDB + Anonymous Auth, REST, no SDK)
+   --------------------------------------------------------------
+   Every finisher writes one score, and a top-10 finisher may add
+   a display name:
+     /bookend/scores/<date>/<uid> = { p: points, c: longest crown
+                                      word's length, w: words found,
+                                      at: server ms }
+     /bookend/names/<date>/<uid>  = "Mark"
+   <uid> comes from Firebase Anonymous Auth: an invisible identity
+   per browser, with no sign-in screen. The security rules (source:
+   tools/firebase-rules.json) allow one score per uid per day, stamp
+   `at` with the server clock, cap the numbers at what a person
+   could type, let only that uid write its own name, and re-check
+   names against NAME_BLOCK_STRONG.
+
+   Ranking: most points, then the longest crown word, then the most
+   words, then the earliest finish. The day's scores are read in
+   one go (about 70 bytes each), which gives both the board and
+   every player's percentile. Entries whose server timestamp is not
+   that day (Eastern) are ignored. The number of players is never
+   shown: no counts, no rank below 10th, and no percentile until at
+   least 5 people have finished.
+
+   Scores are taken on trust, as in WordFlow: there is no server to
+   re-check them. With FIREBASE_API_KEY empty the whole feature
+   stays dark: no auth calls, no Top 10 tab, no leaderboard lines.
+   ============================================================== */
+const FIREBASE_API_KEY = "AIzaSyASDiniUkQy9vQ1nwN20B8rvStTPLbgVHc";   // WordFlow's project. Web API key: public by design, rules do the guarding
+const AUTH_STORE = "bookend-auth";
+const NAME_STORE = "bookend-name";
+const PERCENTILE_MIN_PLAYERS = 5;
+
+let authInFlight = null;
+let boardData = null;        // last good read: { top, me, rank, pct }
+let boardStatus = "idle";    // idle | loading | ok | error
+let editingName = false;     // "Change" was tapped on a saved name
+let winNotes = null;         // { streak, personalBest } from recordResult()
+let autoNameTried = false;   // remembered name already offered today
+
+function storedAuth() {
+  try { return JSON.parse(localStorage.getItem(AUTH_STORE)); } catch (e) { return null; }
+}
+function rememberedName() {
+  try { return localStorage.getItem(NAME_STORE) || ""; } catch (e) { return ""; }
+}
+
+/** Resolves to { uid, id } holding a fresh ID token, or null when
+    offline or disabled. Concurrent callers share one request. */
+function getAuth() {
+  if (!FIREBASE_API_KEY) return Promise.resolve(null);
+  if (!authInFlight) authInFlight = refreshAuth().finally(() => { authInFlight = null; });
+  return authInFlight;
+}
+
+async function refreshAuth() {
+  let a = storedAuth();
+  if (a && a.id && a.exp > Date.now() + 60000) return a;
+  try {
+    let res, j;
+    if (a && a.refresh) {
+      res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.refresh)
+      });
+      if (res.ok) {
+        j = await res.json();
+        a = { uid: j.user_id, id: j.id_token, refresh: j.refresh_token,
+              exp: Date.now() + j.expires_in * 1000 };
+      } else if (res.status === 400) {
+        a = null;      // revoked or garbled token: take a new identity
+      } else {
+        return null;   // server trouble: keep the identity, try later
+      }
+    } else {
+      a = null;
+    }
+    if (!a) {
+      res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnSecureToken: true })
+      });
+      if (!res.ok) return null;
+      j = await res.json();
+      a = { uid: j.localId, id: j.idToken, refresh: j.refreshToken,
+            exp: Date.now() + j.expiresIn * 1000 };
+    }
+    try { localStorage.setItem(AUTH_STORE, JSON.stringify(a)); } catch (e) { /* ok */ }
+    return a;
+  } catch (e) { return null; }
+}
+
+/** Writes today's result to the leaderboard, once. */
+async function submitScore() {
+  if (PAST_DAY || !state.completed || state.scoreSent) return;
+  const a = await getAuth();
+  if (!a) return;
+  try {
+    const res = await fetch(`${STATS_DB}/scores/${todayKey}/${a.uid}.json?auth=${a.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ p: currentPoints(), c: bestCrown().length, w: totalWords(),
+                             at: { ".sv": "timestamp" } })
+    });
+    if (res.ok) { state.scoreSent = true; saveState(); }
+  } catch (e) { /* offline: retried on the next visit */ }
+}
+
+const easternDayFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
+});
+
+/** Leaderboard order: most points, longest crown word, most words, earliest. */
+function byScore(x, y) { return y.p - x.p || y.c - x.c || y.w - x.w || x.at - y.at; }
+
+/** One day's finishers, best first, from its raw scores and names. */
+function rankDay(dateKey, scores, names) {
+  return Object.entries(scores || {})
+    .filter(([, v]) => v && Number.isInteger(v.p) && Number.isInteger(v.c) &&
+                       Number.isInteger(v.w) && typeof v.at === "number" &&
+                       easternDayFmt.format(new Date(v.at)) === dateKey)
+    .map(([id, v]) => {
+      let name = names && typeof names[id] === "string" ? names[id] : null;
+      if (name && nameProblem(name)) name = null;   // belt and braces
+      return { id, p: v.p, c: v.c, w: v.w, at: v.at, name };
+    })
+    .sort(byScore);
+}
+
+/** Reads today's scores and names, ranks them, and refreshes every
+    place that shows the board. */
+async function loadBoard() {
+  if (!FIREBASE_API_KEY) return;
+  if (!boardData) boardStatus = "loading";
+  if (statsOpen) renderBoardPanel();
+  try {
+    const [scores, names] = await Promise.all([
+      fetch(`${STATS_DB}/scores/${todayKey}.json`).then(r => r.ok ? r.json() : Promise.reject(r)),
+      fetch(`${STATS_DB}/names/${todayKey}.json`).then(r => r.ok ? r.json() : null)
+    ]);
+    const uid = (storedAuth() || {}).uid;
+    const list = rankDay(todayKey, scores, names);
+
+    const i = uid ? list.findIndex(e => e.id === uid) : -1;
+    const me = i >= 0 ? list[i] : null;
+    let pct = null;
+    if (me && list.length >= PERCENTILE_MIN_PLAYERS) {
+      const beaten = list.filter(e => e.p < me.p || (e.p === me.p &&
+        (e.c < me.c || (e.c === me.c && e.w < me.w)))).length;
+      pct = Math.floor(100 * beaten / (list.length - 1));
+    }
+    boardData = { top: list.slice(0, 10), me, rank: me ? i + 1 : null, pct };
+    boardStatus = "ok";
+
+    if (me && !PAST_DAY) {   // in past mode, `state` is the past game's
+      if (!state.scoreSent) { state.scoreSent = true; saveState(); }
+      const prev = loadHistory()[todayKey] || {};
+      const extra = {};
+      if (pct !== null) extra.p = pct;
+      if (boardData.rank <= 10 && !(prev.r <= boardData.rank)) extra.r = boardData.rank;
+      recordResult(extra);
+    }
+  } catch (e) {
+    if (!boardData) boardStatus = "error";
+  }
+  refreshBoardUI();
+}
+
+/* ---------- Top-10 finishes count only at the end of the day ----------
+   The board keeps moving until midnight, so being #1 at 12:05am
+   proves nothing. During the day `r` only marks a day worth checking.
+   Once the day is over its scores are frozen (any entry stamped
+   after midnight is ignored), so they are read one more time and the
+   player's final rank goes in `f`, which is what the stat counts.
+   f = 0 means the score wasn't found. Each day is checked once, and
+   only if it ever showed a top-10 rank. */
+const FINAL_MARGIN_MS = 15 * 60000;   // wait past midnight, for fast device clocks
+let finalizing = false;
+
+async function finalizeTopTen() {
+  if (!FIREBASE_API_KEY || finalizing) return;
+  const uid = (storedAuth() || {}).uid;
+  if (!uid) return;
+  const over = getEasternDateKey(new Date(Date.now() - FINAL_MARGIN_MS));
+  const h = loadHistory();
+  const pending = historyDays(h).filter(k =>
+    k < over && h[k].r >= 1 && h[k].r <= 10 && !Number.isInteger(h[k].f));
+  if (!pending.length) return;
+  finalizing = true;
+  try {
+    for (const k of pending) {
+      const scores = await fetch(`${STATS_DB}/scores/${k}.json`)
+        .then(r => r.ok ? r.json() : Promise.reject(r));
+      const rank = rankDay(k, scores, null).findIndex(e => e.id === uid) + 1;
+      const fresh = loadHistory();   // re-read: another tab may have written since
+      if (fresh[k]) { fresh[k].f = rank; saveHistory(fresh); }
+    }
+  } catch (e) {
+    /* offline: the rest are checked on the next visit */
+  } finally {
+    finalizing = false;
+  }
+  if (statsOpen) renderMinePanel();
+}
+
+/** Saves a leaderboard name. Resolves to null, or an error message. */
+async function saveName(raw) {
+  const name = String(raw).trim().replace(/\s+/g, " ");
+  const problem = nameProblem(name);
+  if (problem) return problem;
+  const a = await getAuth();
+  if (!a) return "Couldn't reach the leaderboard. Try again.";
+  try {
+    const res = await fetch(`${STATS_DB}/names/${todayKey}/${a.uid}.json?auth=${a.id}`, {
+      method: "PUT",
+      body: JSON.stringify(name)
+    });
+    if (!res.ok) return "Please pick a different name.";
+  } catch (e) {
+    return "Couldn't reach the leaderboard. Try again.";
+  }
+  try { localStorage.setItem(NAME_STORE, name); } catch (e) { /* ok */ }
+  if (boardData && boardData.me) boardData.me.name = name;   // same object as its top-10 row
+  return null;
+}
+
+function refreshBoardUI() {
+  fillBoardLines();
+  if (statsOpen) renderBoardPanel();
+}
+
+/** Results-screen percentile line and rank box. */
+function fillBoardLines() {
+  const b = PAST_DAY ? null : boardData;   // the board is about today only
+  $("win-percentile").textContent =
+    b && b.pct !== null && b.pct >= 1 ? `Better than ${b.pct}% of players today` : "";
+  fillRankBox($("rank-box"), b);
+}
+
+/** "You're #3 on today's top 10!" plus the name form, or the saved
+    name with a Change link. Empty unless this player is top 10. */
+function fillRankBox(box, b) {
+  box.textContent = "";
+  box.classList.remove("claim");
+  if (!b || !b.rank || b.rank > 10) return;
+  box.append(el("div", "rank-title", `🏆 You're #${b.rank} on today's top 10!`));
+
+  if (b.me.name && !editingName) {
+    const line = el("div", "name-saved", "Listed as ");
+    line.append(el("b", null, b.me.name), " ");
+    const change = el("button", "link-btn", "Change");
+    change.type = "button";
+    change.addEventListener("click", () => {
+      editingName = true;
+      refreshBoardUI();
+      // Both boxes were rebuilt; focus the one the player is looking at.
+      const input = document.querySelector(statsOpen ? "#rank-box-board input" : "#rank-box input");
+      if (input) { input.focus(); input.select(); }
+    });
+    line.append(change);
+    box.append(line);
+    return;
+  }
+
+  // A returning player's name from an earlier day goes up on its own.
+  const remembered = rememberedName();
+  if (!b.me.name && remembered && !autoNameTried) {
+    autoNameTried = true;
+    saveName(remembered).then(err => { if (!err) refreshBoardUI(); });
+  }
+
+  if (!b.me.name) {
+    box.classList.add("claim");
+    box.append(el("div", "claim-hint", "Put your name on the board 👇"));
+  }
+  const form = el("form", "name-form");
+  const input = el("input");
+  input.maxLength = 12;
+  input.placeholder = "Type your name";
+  input.autocomplete = "nickname";
+  input.enterKeyHint = "done";
+  input.setAttribute("aria-label", "Your name for the leaderboard");
+  input.value = b.me.name || remembered;
+  const save = el("button", null, "Save");
+  save.type = "submit";
+  form.append(input, save);
+  const err = el("div", "name-error");
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    save.disabled = true;
+    err.textContent = "";
+    const problem = await saveName(input.value);
+    save.disabled = false;
+    if (problem) { err.textContent = problem; return; }
+    editingName = false;
+    refreshBoardUI();
+  });
+  box.append(form, err);
+}
+
+/* ==============================================================
+   15. STATS & TOP 10 SCREEN
+   ============================================================== */
+const statsOverlay = $("stats-overlay");
+let statsOpen = false;
+let pastOpen = false;
+let statsTab = "mine";
+
+function setStatsTab(tab) {
+  statsTab = tab;
+  document.querySelectorAll("#stats-card .tab").forEach(t => {
+    const on = t.dataset.tab === tab;
+    t.classList.toggle("active", on);
+    t.setAttribute("aria-selected", on);
+  });
+  $("panel-mine").hidden = tab !== "mine";
+  $("panel-board").hidden = tab !== "board";
+}
+
+function openStats(tab) {
+  statsOpen = true;
+  setStatsTab(FIREBASE_API_KEY ? (tab || statsTab) : "mine");
+  renderMinePanel();
+  renderBoardPanel();
+  statsOverlay.classList.add("visible");
+  loadBoard();         // the board moves all day: always refresh
+  finalizeTopTen();    // in case midnight passed with the page open
+}
+
+function closeStats() {
+  statsOpen = false;
+  statsOverlay.classList.remove("visible");
+}
+
+function renderMinePanel() {
+  const p = $("panel-mine");
+  p.textContent = "";
+  const h = loadHistory();
+  const st = computeStats(h);
+  if (!st.played) {
+    p.append(el("div", "empty-note",
+      "Finish a puzzle to start your stats. They're saved on this device, no account needed."));
+    return;
+  }
+
+  const grid = el("div", "stat-grid");
+  [[st.played, "Played"], [Math.round(st.avg), "Avg points"],
+   [st.streak, "Streak 🔥"], [st.maxStreak, "Best streak"]].forEach(([v, label]) => {
+    const cell = el("div");
+    cell.append(el("div", "stat-num", v), el("div", "stat-label", label));
+    grid.append(cell);
+  });
+  p.append(grid);
+
+  const note = el("div", "stat-note", "Personal best: ");
+  note.append(el("b", null, `${st.best} pts`));
+  if (st.top10) {
+    note.append(" · Top-10 finishes: ");
+    note.append(el("b", null, st.top10));
+  }
+  p.append(note);
+  if (st.longest) {
+    const longest = el("div", "stat-note", "Longest word ever: ");
+    longest.append(el("b", null, `${st.longest.toUpperCase()} (${st.longest.length})`));
+    p.append(longest);
+  }
+
+  // Tier distribution. One series, so no legend; today is the
+  // highlighted column.
+  p.append(el("div", "section-title", "Your tiers"));
+  p.append(el("div", "section-sub",
+    `Games in each tier: 🥉 ${TIERS[3][0]}+ · 🥈 ${TIERS[2][0]}+ · 🥇 ${TIERS[1][0]}+ · 💎 ${TIERS[0][0]}+ pts`));
+  const todayBucket = h[todayKey] ? tierIndex(h[todayKey].s) : -1;
+  const peak = Math.max(...st.dist, 1);
+  const dist = el("div", "dist");
+  const labels = el("div", "dist-labels");
+  const names = ["—"].concat(TIERS.slice().reverse().map(t => t[1]));
+  st.dist.forEach((count, i) => {
+    const col = el("div", "dist-col" + (i === todayBucket ? " today" : ""));
+    const bar = el("div", "dist-bar");
+    bar.style.height = count ? `${Math.max(4, Math.round(84 * count / peak))}px` : "0";
+    col.append(el("div", "dist-count", count || ""), bar);
+    dist.append(col);
+    labels.append(el("span", null, names[i]));
+  });
+  p.append(dist, labels);
+
+  if (st.played >= 2) {
+    p.append(el("div", "section-title", "Recent form"));
+    p.append(el("div", "section-sub", "Points in your last 30 games. Higher is better."));
+    p.append(buildTrend(h, st.days.slice(-30)));
+  }
+
+  p.append(el("div", "board-foot", "Saved on this device. Clearing your browser data resets it."));
+}
+
+/** Line chart: your points per game, against that day's average.
+    One shared y axis; tap or hover a game for its numbers. */
+function buildTrend(h, days) {
+  const pts = days.map(k => ({ n: h[k].n, s: h[k].s, a: typeof h[k].a === "number" ? h[k].a : null }));
+  const W = 320, H = 130, L = 28, R = 10, T = 10, B = 20;
+  const top = Math.max(50, Math.ceil(Math.max(...pts.map(q => Math.max(q.s, q.a || 0))) / 50) * 50);
+  const x = i => L + (pts.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1));
+  const y = v => T + (H - T - B) * (1 - v / top);
+
+  let grid = "";
+  [0, top / 2, top].forEach(v => {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--surface-2);stroke-width:1"/>` +
+            `<text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end" style="fill:var(--text-dim);font-size:10px">${v}</text>`;
+  });
+  const xLabel = (i, anchor) =>
+    `<text x="${x(i)}" y="${H - 4}" text-anchor="${anchor}" style="fill:var(--text-dim);font-size:10px">#${pts[i].n}</text>`;
+  const labels = xLabel(0, pts.length === 1 ? "middle" : "start") +
+                 (pts.length > 1 ? xLabel(pts.length - 1, "end") : "");
+
+  // The average line breaks wherever a day's average is unknown.
+  let avgPath = "", pen = false;
+  pts.forEach((q, i) => {
+    if (q.a === null) { pen = false; return; }
+    avgPath += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(q.a).toFixed(1)}`;
+    pen = true;
+  });
+  const youPath = pts.map((q, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(q.s).toFixed(1)}`).join("");
+  const last = pts.length - 1;
+
+  const wrap = el("div", "trend-wrap");
+  wrap.innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your points over your last ${pts.length} games">` +
+      grid + labels +
+      (avgPath ? `<path d="${avgPath}" style="fill:none;stroke:var(--text-dim);stroke-width:2;stroke-dasharray:4 4"/>` : "") +
+      `<path d="${youPath}" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>` +
+      `<line class="cross" y1="${T}" y2="${H - B}" style="stroke:var(--text-dim);stroke-width:1;display:none"/>` +
+      `<circle class="dot" r="4" cx="${x(last)}" cy="${y(pts[last].s)}" style="fill:var(--accent);stroke:var(--surface);stroke-width:2"/>` +
+      `<rect x="0" y="0" width="${W}" height="${H}" style="fill:transparent"/>` +
+    `</svg>`;
+  const tip = el("div", "trend-tip");
+  tip.hidden = true;
+  wrap.append(tip);
+
+  const legend = el("div", "trend-legend");
+  const you = el("span"); you.append(el("i"), "You");
+  legend.append(you);
+  if (avgPath) { const avg = el("span"); avg.append(el("i", "avg"), "Daily average"); legend.append(avg); }
+
+  const svg = wrap.querySelector("svg");
+  const cross = svg.querySelector(".cross");
+  const dot = svg.querySelector(".dot");
+  const show = ev => {
+    const box = svg.getBoundingClientRect();
+    const sx = (ev.clientX - box.left) * W / box.width;
+    let i = 0;
+    pts.forEach((_, j) => { if (Math.abs(x(j) - sx) < Math.abs(x(i) - sx)) i = j; });
+    const q = pts[i];
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i));
+    cross.style.display = "";
+    dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(q.s));
+    tip.textContent = `#${q.n} · You ${q.s}` + (q.a !== null ? ` · Avg ${Math.round(q.a)}` : "");
+    tip.style.left = `${Math.min(Math.max(x(i) * box.width / W, 60), box.width - 60)}px`;
+    tip.hidden = false;
+  };
+  const hide = () => {
+    cross.style.display = "none";
+    dot.setAttribute("cx", x(last)); dot.setAttribute("cy", y(pts[last].s));
+    tip.hidden = true;
+  };
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerdown", show);
+  svg.addEventListener("pointerleave", hide);
+
+  const frag = document.createDocumentFragment();
+  frag.append(wrap, legend);
+  return frag;
+}
+
+function renderBoardPanel() {
+  const p = $("panel-board");
+  p.textContent = "";
+  const b = boardData;
+  if (!b) {
+    p.append(el("div", "empty-note", boardStatus === "error"
+      ? "Couldn't load the leaderboard. Check your connection and try again."
+      : "Loading today's top 10…"));
+    return;
+  }
+  if (!b.top.length) {
+    p.append(el("div", "empty-note", "Nobody has finished today's puzzle yet. Be the first!"));
+  } else {
+    const table = el("table", "board");
+    b.top.forEach((e, i) => {
+      const mine = b.me && e.id === b.me.id;
+      const tr = el("tr", mine ? "me" : null);
+      const label = e.name || (mine ? "You" : "Anonymous");
+      tr.append(el("td", "rk", i + 1),
+                el("td", "nm" + (e.name ? "" : " anon"), label),
+                el("td", "sc", `${e.p} ⭐`),
+                el("td", "tm", e.c ? `👑${e.c}` : ""));
+      table.append(tr);
+    });
+    p.append(table);
+  }
+
+  if (b.me && b.rank <= 10) {
+    const box = el("div", "rank-box");
+    box.id = "rank-box-board";
+    box.style.margin = "14px 0 0";
+    fillRankBox(box, b);
+    p.append(box);
+  } else if (b.me && b.pct !== null && b.pct >= 1) {
+    p.append(el("div", "board-me", `Better than ${b.pct}% of players today`));
+  } else if (!state.completed && !PAST_DAY) {
+    p.append(el("div", "board-me", "Finish today's puzzle to see where you stand."));
+  }
+  p.append(el("div", "board-foot",
+    "Most points wins. Ties go to the longest crown word 👑, then the most words. Resets at midnight ET."));
+}
+
+$("stats-btn").addEventListener("click", () => openStats());
+$("intro-stats-btn").addEventListener("click", () => openStats());
+$("open-stats-win").addEventListener("click", () =>
+  openStats(boardData && boardData.rank <= 10 ? "board" : undefined));
+$("stats-close").addEventListener("click", closeStats);
+statsOverlay.addEventListener("click", e => { if (e.target === statsOverlay) closeStats(); });
+document.addEventListener("keydown", e => { if (statsOpen && e.key === "Escape") closeStats(); });
+document.querySelectorAll("#stats-card .tab").forEach(t =>
+  t.addEventListener("click", () => setStatsTab(t.dataset.tab)));
+if (!FIREBASE_API_KEY) document.querySelector('#stats-card .tab[data-tab="board"]').hidden = true;
+
+/* ==============================================================
+   16. RESULTS MODAL, RECAP & SHARE
+   ============================================================== */
+const overlay = $("modal-overlay");
+
+/** Two everyday words the player didn't find in round i: one of 6 or
+    7 letters and one "big word" of 8 to 10. Drawn only from the
+    everyday list, most common first. Empty until the dictionary loads. */
+function missedWords(i) {
+  if (!dict[i]) return [];
+  const found = new Set(state.rounds[i].words);
+  const pick = (min, max) => dict[i].common.find(w => w.length >= min && w.length <= max && !found.has(w));
+  return [pick(6, 7), pick(8, 10)].filter(Boolean);
+}
+
+/** The compact round-by-round recap: letters, points, the words found
+    (crown word first, with its doubled points) and the missed words. */
+function buildRecap(box) {
+  box.textContent = "";
+  puzzle.pairs.forEach((pair, i) => {
+    const words = state.rounds[i].words;
+    const crown = crownOf(words);
+    const round = el("div", "recap-round");
+    const head = el("div", "recap-head");
+    head.append(el("span", null, `R${i + 1} · ${pair[0]} … ${pair[1]}`),
+                el("span", "pts", `${roundPoints(words)} pts`));
+    round.append(head);
+
+    const line = el("div", "recap-words");
+    if (!words.length) line.append(el("span", "none", "No words"));
+    if (crown) line.append(el("span", "crown", `👑 ${crown.toUpperCase()} ${2 * wordPoints(crown.length)}`));
+    let crownSkipped = false;
+    words.forEach(w => {
+      if (w === crown && !crownSkipped) { crownSkipped = true; return; }
+      line.append(` · ${w.toUpperCase()} ${wordPoints(w.length)}`);
+    });
+    round.append(line);
+
+    const missed = missedWords(i);
+    if (missed.length) {
+      const m = el("div", "recap-missed", "Missed: ");
+      missed.forEach((w, k) => {
+        if (k) m.append(" · ");
+        m.append(el("b", null, w.toUpperCase()), ` (${wordPoints(w.length)} pts)`);
+      });
+      round.append(m);
+    }
+    box.append(round);
+  });
+}
+
+/** The modal's one-line verdict against today's global average.
+    Called from both showResultsModal() and loadAverage() because
+    either can finish first. */
+function fillAverageComparison() {
+  if (dailyAverage === null || !state.completed) return;
+  // Keep the day's average in local history for the trend chart.
+  if (!PAST_DAY) recordResult({ a: Math.round(dailyAverage) });
+  const line = $("vs-average");
+  const diff = currentPoints() - Math.round(dailyAverage);   // positive = above the average
+  const day = PAST_DAY ? "that day's" : "today's";
+  line.classList.toggle("better", diff > 0);
+  line.textContent =
+    diff > 0 ? `Beat ${day} average by ${diff} pt${diff === 1 ? "" : "s"} ✓` :
+    diff < 0 ? `${-diff} pt${diff === -1 ? "" : "s"} under ${day} average` :
+               `Right on ${day} average`;
+}
+
+/** Tier badge, the day-streak stat (today's puzzle only) and the
+    "⭐ New personal best!" line. */
+function fillWinNotes() {
+  const points = currentPoints();
+  const tier = tierOf(points);
+  $("win-tier").textContent = tier ? `${tier[1]} ${tier[2]} tier` : "";
+  const streak = winNotes ? winNotes.streak : 0;
+  $("win-streak-stat").hidden = !streak;
+  $("final-streak").textContent = streak;
+  $("win-best").textContent = winNotes && winNotes.personalBest
+    ? (PAST_DAY ? "⭐ New best for this puzzle!" : "⭐ New personal best!") : "";
+}
+
+function showResultsModal() {
+  $("final-points").textContent = currentPoints();
+  if (PAST_DAY) $("win-sub").textContent = `Past Puzzle #${puzzle.number} · Practice`;
+  fillAverageComparison();
+  fillWinNotes();
+  fillBoardLines();
+  buildRecap($("win-recap"));
+  overlay.classList.add("visible");
+  if (BOOKEND_SEASON === "fall") dropLeaves();
+  if (BOOKEND_SEASON === "christmas") dropSnow();
+}
+
+/** Drops a few autumn leaves from the top of the screen over the
+    results modal. Each leaf removes itself when its fall ends. */
+function dropLeaves(count = 14) {
+  const kinds = ["🍁", "🍂"];
+  for (let i = 0; i < count; i++) {
+    const leaf = document.createElement("div");
+    leaf.className = "leaf";
+    leaf.setAttribute("aria-hidden", "true");
+    const r = (min, max) => min + Math.random() * (max - min);
+    leaf.style.setProperty("--x", `${r(2, 94)}vw`);
+    leaf.style.setProperty("--size", `${r(20, 34)}px`);
+    leaf.style.setProperty("--dur", `${r(5, 8.5)}s`);
+    leaf.style.setProperty("--delay", `${r(0.3, 3)}s`);
+    leaf.style.setProperty("--sway", `${r(18, 46)}px`);
+    leaf.style.setProperty("--spin", `${r(-300, 300)}deg`);
+    const inner = document.createElement("span");
+    inner.textContent = kinds[i % kinds.length];
+    leaf.appendChild(inner);
+    leaf.addEventListener("animationend", e => {
+      if (e.animationName === "leafFall") leaf.remove();
+    });
+    document.body.appendChild(leaf);
+  }
+}
+
+/** Christmas version of dropLeaves(): a flurry of snow. Mostly plain
+    round flakes, with a snowflake glyph mixed in (U+FE0E asks for the
+    plain text glyph, not the blue emoji). */
+function dropSnow(count = 36) {
+  for (let i = 0; i < count; i++) {
+    const flake = document.createElement("div");
+    flake.className = "leaf snow";
+    flake.setAttribute("aria-hidden", "true");
+    const r = (min, max) => min + Math.random() * (max - min);
+    const glyph = i % 4 === 0;
+    flake.style.setProperty("--x", `${r(1, 97)}vw`);
+    flake.style.setProperty("--size", glyph ? `${r(16, 26)}px` : `${r(4, 9)}px`);
+    flake.style.setProperty("--dur", `${r(6, 11)}s`);
+    flake.style.setProperty("--delay", `${r(0, 5)}s`);
+    flake.style.setProperty("--sway", `${r(10, 30)}px`);
+    flake.style.setProperty("--spin", `${r(-90, 90)}deg`);
+    const inner = document.createElement("span");
+    if (glyph) inner.textContent = "❄︎";
+    else inner.className = "dot";
+    flake.appendChild(inner);
+    flake.addEventListener("animationend", e => {
+      if (e.animationName === "leafFall") flake.remove();
+    });
+    document.body.appendChild(flake);
+  }
+}
+
+$("close-modal").addEventListener("click", () => overlay.classList.remove("visible"));
+$("show-results").addEventListener("click", showResultsModal);
+
+/* ---------- Past puzzles list (see §2b) ---------- */
+const pastOverlay = $("past-overlay");
+
+/** Today first, then every earlier day back to #1. Played days show a
+    check and the best score, from the daily run or from past plays. */
+function renderPastList() {
+  const list = $("past-list");
+  list.textContent = "";
+  const daily = loadHistory(), past = loadPastResults();
+  const thisYear = todayKey.slice(0, 4);
+  for (let off = daysBetween(LAUNCH_DATE, todayKey); off >= 0; off--) {
+    const key = new Date(Date.parse(LAUNCH_DATE) + off * 86400000).toISOString().slice(0, 10);
+    const isToday = key === todayKey;
+    const row = el("a", "past-row" + (key === PAST_DAY ? " current" : ""));
+    row.href = `?day=${key}`;
+    const date = isToday ? "Today · play again" : new Intl.DateTimeFormat("en-US", {
+      weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
+      year: key.slice(0, 4) === thisYear ? undefined : "numeric"
+    }).format(new Date(key));
+    const scores = [daily[key] && daily[key].s, past[key]].filter(Number.isInteger);
+    row.append(el("span", "past-num", `#${off + 1}`), el("span", "past-date", date),
+               scores.length ? el("span", "past-res", `✓ ${Math.max(...scores)} pts`)
+                             : el("span", "past-res todo", "Play ›"));
+    list.append(row);
+  }
+}
+
+/** Opens the list, or says why not: past puzzles unlock once today's
+    puzzle is finished, and not in the middle of a run. */
+function openPast() {
+  if (!PAST_DAY && !finishedTodayOnThisDevice()) {
+    showToast("Finish today's puzzle to unlock past puzzles");
+    return;
+  }
+  renderPastList();
+  pastOpen = true;
+  pastOverlay.classList.add("visible");
+  const cur = document.querySelector("#past-list .current");
+  if (cur) cur.scrollIntoView({ block: "center" });
+}
+
+function closePast() {
+  pastOpen = false;
+  pastOverlay.classList.remove("visible");
+}
+
+$("past-btn").addEventListener("click", openPast);
+$("footer-past-btn").addEventListener("click", openPast);
+$("intro-past-btn").addEventListener("click", openPast);
+$("past-close").addEventListener("click", closePast);
+pastOverlay.addEventListener("click", e => { if (e.target === pastOverlay) closePast(); });
+document.addEventListener("keydown", e => { if (pastOpen && e.key === "Escape") closePast(); });
+
+/* Spoiler-free share text: no words and no letters.
+     BookEnd #1 · 118 pts 🔥5
+     R1: 🟩🟩🟩🟨⏱ 👑7
+   One square per word, in the order typed, colored by length
+   (🟩 4-5 letters, 🟨 6-7, 🟧 8+). ⏱ = that round's 4-word time bank
+   was earned. 👑N = the length of the round's crown word. */
+const SHARE_MAX_SQUARES = 12;
+function buildShareText() {
+  const points = currentPoints();
+  const streak = !PAST_DAY && winNotes && winNotes.streak ? ` 🔥${winNotes.streak}` : "";
+  const head = `BookEnd #${puzzle.number}${PAST_DAY ? " (Archive)" : ""} · ${points} pts${streak}`;
+  const rows = state.rounds.map((rd, i) => {
+    const squares = rd.words.slice(0, SHARE_MAX_SQUARES)
+      .map(w => (w.length >= 8 ? "🟧" : w.length >= 6 ? "🟨" : "🟩")).join("");
+    const more = rd.words.length > SHARE_MAX_SQUARES ? `+${rd.words.length - SHARE_MAX_SQUARES}` : "";
+    const crown = crownOf(rd.words);
+    return `R${i + 1}: ${squares || "⬛"}${more}${rd.bank ? "⏱" : ""}${crown ? ` 👑${crown.length}` : ""}`;
+  });
+  return [head].concat(rows).join("\n");
+}
+
+$("share-btn").addEventListener("click", async () => {
+  const message = buildShareText();
+
+  // Preferred path: the Web Share API opens the phone's native share
+  // sheet. The url is passed separately so messaging apps render it
+  // as a tappable link with the preview banner.
+  if (navigator.share) {
+    try {
+      await navigator.share({ text: message, url: GAME_URL });
+    } catch (e) {
+      // AbortError = user closed the share sheet: not an error.
+    }
+    return;
+  }
+
+  // Desktop fallback: copy the full text to the clipboard.
+  const text = `${message}\n${SHARE_DOMAIN}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("Copied to clipboard! 📋");
+  } catch (e) {
+    // Fallback for older browsers / non-secure contexts.
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); showToast("Copied to clipboard! 📋"); }
+    catch (err) { showToast("Copy failed — please copy manually"); }
+    document.body.removeChild(ta);
+  }
+});
+
+/* ---------- Toast helper ---------- */
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+
+/* ==============================================================
+   17. BOOT
+   ============================================================== */
+loadState();
+
+const introOverlay = $("intro-overlay");
+const startBtn = $("start-btn");
+
+// Seasonal logo on the intro card (see SEASONAL THEME in <head>).
+if (BOOKEND_SEASON) {
+  // Christmas shows the logo with no background square, so the page's
+  // falling snow is what sits behind it (see .intro-icon in the CSS).
+  document.querySelector(".intro-icon").src = BOOKEND_SEASON === "christmas"
+    ? "bookend-logo-christmas.png"
+    : `apple-touch-icon-${BOOKEND_SEASON}.png`;
+}
+if (BOOKEND_SEASON === "christmas") $("tagline-emoji").textContent = "🎄";
+
+// "Puzzle #1 · December 11, 2026": the date key is parsed as UTC and
+// formatted as UTC so the displayed date matches the Eastern-time
+// puzzle date in every player timezone.
+const metaText = `${PAST_DAY ? "Past puzzle" : "Puzzle"} #${puzzle.number} · ` +
+  new Intl.DateTimeFormat("en-US", {
+    month: "long", day: "numeric", year: "numeric", timeZone: "UTC"
+  }).format(new Date(puzzleKey));
+$("intro-meta").textContent = metaText;
+if (PAST_DAY) {
+  // Practice pill, on screen for the whole run, and a way back.
+  $("practice-pill").textContent = `Past Puzzle #${puzzle.number} · Practice`;
+  $("practice-pill").hidden = false;
+  const meta = $("puzzle-meta");
+  const back = el("a", null, "Back to today");
+  back.href = location.pathname;
+  meta.append(back);
+  $("footer-past-btn").hidden = false;
+} else {
+  $("puzzle-meta").textContent = metaText;
+}
+
+showPair(puzzle.pairs[0]);
+renderTyped();
+renderScore(false);
+renderClock();
+
+loadAverage();      // fill the intro's average line (async)
+finalizeTopTen();   // confirm top-10 finishes from days that have ended
+
+/** Dismisses the intro and hands scrolling back to the page. */
+function closeIntro() {
+  introOverlay.classList.add("hidden");
+  document.documentElement.classList.remove("intro-open");
+}
+
+/* The four word files. START unlocks when they are in; if they fail
+   (offline), the button turns into a retry. Returning players get
+   their "Missed" words filled in once the files arrive. */
+function bootDictionary() {
+  startBtn.disabled = true;
+  startBtn.textContent = "Loading…";
+  loadDictionary().then(() => {
+    startBtn.disabled = false;
+    startBtn.textContent = "▶ START";
+    startBtn.dataset.ready = "1";
+    if (state.completed) {
+      buildRecap($("done-recap"));
+      buildRecap($("win-recap"));
+    }
+  }).catch(() => {
+    startBtn.disabled = false;
+    startBtn.textContent = "↻ Try again";
+    delete startBtn.dataset.ready;
+    $("avg-line").textContent = "Couldn't load today's words. Check your connection.";
+  });
+}
+bootDictionary();
+
+startBtn.addEventListener("click", () => {
+  if (!startBtn.dataset.ready) { $("avg-line").textContent = ""; bootDictionary(); return; }
+  if (state.run) return;
+  audioCtx();                                  // unlock sound inside the tap
+  ghostInput.focus({ preventScroll: true });   // and summon the phone keyboard
+  closeIntro();
+  startRun();
+});
+
+if (state.completed) {
+  // Returning after a finished run: skip the intro, show the result.
+  closeIntro();
+  winNotes = recordResult();
+  reportResult();   // retry if the first report failed
+  submitScore().then(loadBoard);
+  showDone();
+  showResultsModal();
+} else if (state.run) {
+  // Returning mid-run: the clock never stopped. Catch up to it. If the
+  // run has timed out, tick() ends it and shows the result.
+  closeIntro();
+  beginPlayScreen();
+  tick();
+  if (!state.completed) {
+    enterPhase(false);
+    startTicker();
+    ghostInput.focus({ preventScroll: true });
+    showToast("Tap the game to keep typing");
+  }
+}
+</script>
+</body>
+</html>
