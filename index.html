@@ -7,12 +7,16 @@
      window over it, so the game lays out in the space above the
      keyboard rather than sitting behind it. Ignored by iOS Safari. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-<title>BookEnd — Daily 60-Second Word Game</title>
+<title>BookEnd — Daily Word Game</title>
 
 <!-- Icons: favicon for browser tabs, apple-touch-icon for iPhone
      link previews / home-screen bookmarks -->
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<!-- The display typeface (see @font-face below), fetched early so the
+     logo doesn't change font a moment after the page appears -->
+<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
 
 <script>
 /* SEASONAL THEME (same calendar and colors as WordFlow)
@@ -72,9 +76,9 @@ var BOOKEND_SEASON = (function () {
 <!-- Search & social metadata: og:image is what iMessage, WhatsApp,
      Discord, etc. display when the link is shared (absolute URL
      required — relative paths are ignored by most platforms) -->
-<meta name="description" content="First to last, beat the clock. A new 60-second word game every day.">
+<meta name="description" content="First to last, beat the clock. A new word game every day.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="BookEnd — Daily 60-Second Word Game">
+<meta property="og:title" content="BookEnd — Daily Word Game">
 <meta property="og:description" content="First to last, beat the clock. A new puzzle every day.">
 <meta property="og:image" content="https://dailybookend.com/bookend-banner.png">
 <meta property="og:image:width" content="1200">
@@ -114,6 +118,20 @@ var BOOKEND_SEASON = (function () {
     --radius: 12px;
     --tile-size: clamp(38px, 9vw, 52px);
     --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --display: 'Fredoka', var(--font);
+  }
+
+  /* DISPLAY TYPEFACE: Fredoka, a rounded face (open license, see
+     fonts/OFL.txt), served from this site. It is used for the game's
+     "voice": the logo, letter tiles, numbers, the countdown, banners
+     and the START button (the list is at the end of this stylesheet).
+     Sentences stay in the system font. To change the typeface, swap
+     the file and the name here and in --display above. */
+  @font-face {
+    font-family: 'Fredoka';
+    src: url(fonts/fredoka.woff2) format('woff2');
+    font-weight: 300 700;
+    font-display: swap;
   }
 
   /* Fall palette: espresso browns, pumpkin, maple, moss, harvest gold. */
@@ -483,13 +501,19 @@ var BOOKEND_SEASON = (function () {
     color: #fff;
     animation: timerPulse 1s ease infinite;
   }
-  /* The 4-word time bank just paid out: green "+3s!" */
+  /* The 4-word time bank just paid out: a green "+3s!" that punches
+     out and settles, while the bar below refills (see .time-bar.bonus) */
+  @keyframes bonusPunch {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(1.45); }
+    100% { transform: scale(1.12); }
+  }
   #timer.bonus {
     background: var(--green);
     border-color: var(--green);
     color: #fff;
-    animation: none;
-    transform: scale(1.12);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--green) 70%, transparent);
+    animation: bonusPunch 0.45s ease-out both;
   }
   /* Score, right of the letters */
   #score {
@@ -501,11 +525,34 @@ var BOOKEND_SEASON = (function () {
   #score.pop { transform: scale(1.22); }
 
   .time-bar {
+    position: relative;
     width: 100%;
     height: 5px;
     border-radius: 3px;
     background: var(--surface-2);
     overflow: hidden;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  /* +3 seconds: the bar swells and glows green, the fill springs back
+     up to its new length, and a streak of light runs along the bar. */
+  .time-bar.bonus {
+    transform: scaleY(2.2);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--green) 80%, transparent);
+  }
+  .time-bar.bonus #time-fill { transition: transform 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
+  .time-bar.bonus::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+    animation: barShine 0.75s ease-out both;
+  }
+  @keyframes barShine {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(250%); }
   }
   #time-fill {
     height: 100%;
@@ -1384,8 +1431,16 @@ var BOOKEND_SEASON = (function () {
     background: #fff;
     box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
   }
+  /* Everything set in the display typeface */
+  .logo, .tile, .demo-tile, .recap-pair span, #timer, #score, .count-num,
+  .banner-main, #victory-modal h2, .final-num, .stat-num, .recap-pts,
+  #start-btn { font-family: var(--display); }
+
   @media (prefers-reduced-motion: reduce) {
     .leaf { display: none; }
+    .time-bar.bonus::after { animation: none; display: none; }
+    .time-bar.bonus #time-fill { transition: transform 0.1s linear; }
+    #timer.bonus { animation: none; }
     #timer.low, .count-num, .banner-main, .typed-row .tile.new,
     #modal-overlay.visible #win-tier,
     #modal-overlay.visible #win-recap .recap-round { animation: none; }
@@ -1408,7 +1463,7 @@ var BOOKEND_SEASON = (function () {
     <div class="round-label" id="round-label">Round 1 of 4</div>
 
     <div class="pair-row">
-      <div id="timer" aria-live="off"><span>⏱</span><span id="timer-num">15</span></div>
+      <div id="timer" aria-live="off"><span>⏱</span><span id="timer-num">20</span></div>
       <div class="pair" id="pair" aria-live="polite">
         <span class="tile given" id="pair-start"></span>
         <span class="pair-dots" aria-hidden="true">•••</span>
@@ -1653,7 +1708,7 @@ const PUZZLES = [
 
 /* The rules of a run. */
 const ROUNDS = 4;
-const ROUND_MS = 15000;     // each round's clock
+const ROUND_MS = 20000;     // each round's clock
 const BONUS_WORDS = 4;      // this many words in a round...
 const BONUS_MS = 3000;      // ...adds this much to that round, once
 const READY_MS = 3000;      // the 3-2-1 countdown before round 1
@@ -1953,6 +2008,13 @@ const sfx = {
   crown()   { [3, 4, 5, 7].forEach((n, k) => tone(noteFreq(n), 0.3 + k * 0.07, 0.22, "triangle", 0.08)); }
 };
 
+/* HAPTICS: a short buzz for a valid word, a double buzz for a rejected
+   one, and a longer pattern for the +3s time bonus. Android only:
+   iPhones give web pages no way to vibrate, and there this does nothing. */
+function buzz(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ok */ }
+}
+
 const soundBtn = document.getElementById("sound-btn");
 function renderSoundBtn() {
   soundBtn.textContent = soundOn ? "🔊" : "🔇";
@@ -2110,9 +2172,8 @@ function renderClock() {
   let secs = ROUND_MS / 1000, fill = 1, low = false;
   if (playing) {
     const left = Math.max(0, r.end - now);
-    const total = ROUND_MS + (state.rounds[r.round].bank ? BONUS_MS : 0);
     secs = Math.ceil(left / 1000);
-    fill = Math.min(1, left / total);
+    fill = Math.min(1, left / ROUND_MS);   // bar length = seconds left, so +3s visibly refills it
     low = left <= LOW_MS;
     // A soft tick on each of the last three seconds
     if (low && secs >= 1 && secs !== lastTickSec) { lastTickSec = secs; sfx.tick(); }
@@ -2124,6 +2185,7 @@ function renderClock() {
   timerEl.classList.toggle("bonus", bonus);
   timerEl.classList.toggle("low", low && !bonus);
   timeFill.classList.toggle("bonus", bonus);
+  timeFill.parentNode.classList.toggle("bonus", bonus);
   timeFill.classList.toggle("low", low && !bonus);
   timeFill.style.transform = `scaleX(${fill})`;
   renderCountdown();
@@ -2282,6 +2344,7 @@ function submitWord(quiet) {
     if (quiet) return;
     showMsg(problem);
     sfx.bad();
+    buzz([25, 45, 25]);
     typedRow.classList.remove("shake");
     void typedRow.offsetWidth;
     typedRow.classList.add("shake");
@@ -2293,14 +2356,14 @@ function submitWord(quiet) {
   typed = "";
   ghostInput.value = "";
   showMsg("");
-  if (!quiet) { sfx.word(w.length); showLastWord(w); }
+  if (!quiet) { sfx.word(w.length); showLastWord(w); buzz(12); }
 
   // 4-word time bank: +3 seconds on this round's clock, once.
   if (rd.words.length === BONUS_WORDS && !rd.bank && !quiet) {
     rd.bank = true;
     r.end += BONUS_MS;
     bonusFlashUntil = Date.now() + 900;
-    setTimeout(() => sfx.bonus(), w.length * LETTER_STEP * 1000);
+    setTimeout(() => { sfx.bonus(); buzz([20, 40, 60]); }, w.length * LETTER_STEP * 1000);
   }
   saveState();
   renderTyped();
