@@ -297,6 +297,15 @@ var BOOKEND_SEASON = (function () {
     overflow-x: hidden;
   }
 
+  /* A soft glow of the accent color at the top of the page, so the
+     background isn't flat. Not at Christmas: the snow is the backdrop. */
+  html:not([data-season="christmas"]) body,
+  html:not([data-season="christmas"]) #intro-overlay {
+    background-image: radial-gradient(ellipse 90% 46% at 50% 0%,
+      color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
+    background-repeat: no-repeat;
+  }
+
   /* ---------- Header ---------- */
   header {
     width: 100%;
@@ -526,11 +535,72 @@ var BOOKEND_SEASON = (function () {
     --tile-size: min(46px, calc((min(100vw, 480px) - 24px - (var(--n) - 1) * 4px) / var(--n)));
   }
   .typed-row.shake { animation: shake 0.4s ease; }
+  /* Each letter lands with a small pop as it is typed */
+  @keyframes keyPop {
+    0%   { transform: scale(0.7); }
+    60%  { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+  .typed-row .tile.new { animation: keyPop 0.13s ease-out both; }
   .type-hint { color: var(--text-dim); font-size: 0.95rem; }
 
   .banner { text-align: center; }
-  .banner-main { font-size: 1.25rem; font-weight: 800; color: var(--gold); }
+  .banner-main { font-size: 1.25rem; font-weight: 800; color: var(--gold); animation: stampIn 0.4s ease both; }
   .banner-sub { color: var(--text-dim); font-size: 0.9rem; font-weight: 700; margin-top: 2px; }
+
+  .below {
+    position: relative;
+    width: 100%;
+    min-height: 128px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  /* The 3-2-1 before every round: one huge digit a second, in the
+     space under the letters where the meter and Enter button sit
+     (they are hidden while it counts, and nothing moves). */
+  #countdown {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 128px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #board.counting #countdown { display: flex; }
+  #board.counting .below > :not(#countdown) { visibility: hidden; }
+  .count-num {
+    font-size: 120px;
+    line-height: 1;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 22px var(--start-glow-2));
+    animation: countPop 1s ease-out both;
+  }
+  @keyframes countPop {
+    0%   { transform: scale(2.1); opacity: 0; }
+    16%  { transform: scale(1);   opacity: 1; }
+    72%  { transform: scale(1);   opacity: 1; }
+    100% { transform: scale(0.6); opacity: 0; }
+  }
+  /* Shared entrances: a stamp (crown word, tier badge) and a rise (recap rows) */
+  @keyframes stampIn {
+    0%   { opacity: 0; transform: scale(1.7); }
+    60%  { opacity: 1; transform: scale(0.94); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes riseIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+  }
 
   .msg {
     height: 18px;
@@ -659,22 +729,78 @@ var BOOKEND_SEASON = (function () {
     padding: 12px 30px;
   }
 
+  /* Round-by-round recap: one card per round. Top line: the round's
+     two letters as small tiles, and its points. Then the words found
+     as chips (the crown word first, in gold), then the missed words
+     as dashed "ghost" chips. Chips, not sentences, so it scans. */
   .recap { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
-  .recap-round { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; }
-  .recap-head {
+  .recap-round { background: var(--surface-2); border-radius: 12px; padding: 10px 12px 12px; }
+  .recap-head { display: flex; align-items: center; gap: 8px; }
+  .recap-pair { display: flex; gap: 3px; }
+  .recap-pair span {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
     font-weight: 800;
-    font-size: 0.85rem;
-    color: var(--text);
+    background: var(--given-bg, var(--surface));
+    border: 2px solid var(--given-line, var(--accent));
+    color: var(--given-ink, var(--accent));
   }
-  .recap-head .pts { color: var(--gold); white-space: nowrap; }
-  .recap-words { color: var(--text); font-size: 0.8rem; line-height: 1.5; margin-top: 2px; overflow-wrap: anywhere; }
-  .recap-words .crown { color: var(--gold); font-weight: 800; }
-  .recap-words .none { color: var(--text-dim); }
-  .recap-missed { color: var(--text-dim); font-size: 0.78rem; line-height: 1.5; margin-top: 2px; }
-  .recap-missed b { color: var(--text); font-weight: 700; }
+  .recap-title {
+    color: var(--text-dim);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
+  .recap-pts { margin-left: auto; color: var(--gold); font-size: 1.15rem; font-weight: 800; white-space: nowrap; }
+  .recap-pts small { color: var(--text-dim); font-size: 0.7rem; font-weight: 700; margin-left: 3px; }
+  .recap-pts.zero { color: var(--text-dim); }
+
+  .recap-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 9px; }
+  .rchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 13px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .rchip b { color: var(--gold); font-weight: 800; }
+  /* The crown word: gold, outlined and tinted so the crown still shows */
+  .rchip.crown {
+    background: transparent;
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
+    border: 1px solid var(--gold);
+    padding: 3px 8px;
+    color: var(--gold);
+  }
+  /* A word the player didn't find: outlined, not filled */
+  .rchip.ghost {
+    background: transparent;
+    border: 1px dashed var(--tile-border);
+    padding: 3px 8px;
+    color: var(--text-dim);
+  }
+  .rchip.ghost b { color: var(--text-dim); font-weight: 700; }
+  .recap-none { color: var(--text-dim); font-size: 0.8rem; }
+  .recap-label {
+    color: var(--text-dim);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    margin-right: 2px;
+  }
 
   /* ---------- Footer tagline ---------- */
   #tagline {
@@ -792,12 +918,6 @@ var BOOKEND_SEASON = (function () {
     padding: 0 16px;
     max-width: 480px;
   }
-  /* Headline pops in full-brightness white, unlike the dim body text */
-  .instructions strong {
-    color: var(--text);
-    font-size: 1.06em;
-    letter-spacing: 0.5px;
-  }
 
   .intro-icon { width: 64px; height: 64px; border-radius: 14px; }
   /* The Christmas logo is a transparent cutout (wider than tall), not
@@ -887,7 +1007,7 @@ var BOOKEND_SEASON = (function () {
     border: 1px solid var(--surface-2);
     border-radius: 20px;
     padding: 28px 24px 22px;
-    width: min(92vw, 380px);
+    width: min(94vw, 400px);
     max-height: 92dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -944,7 +1064,11 @@ var BOOKEND_SEASON = (function () {
   }
   .win-line:empty { display: none; }
   .win-line.gold { color: var(--gold); }
-  #win-recap { margin: 4px 0 16px; }
+  #win-recap { margin: 4px 0 6px; }
+  /* The results arrive in order: points count up, the tier badge
+     stamps in, then the four rounds rise into place one by one. */
+  #modal-overlay.visible #win-tier { animation: stampIn 0.45s ease 0.7s both; }
+  #modal-overlay.visible #win-recap .recap-round { animation: riseIn 0.4s ease both; }
 
   #share-btn {
     background: var(--green);
@@ -952,6 +1076,14 @@ var BOOKEND_SEASON = (function () {
     font-size: 1.05rem;
     padding: 14px 36px;
     width: 100%;
+  }
+  .share-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0 -24px;
+    padding: 10px 24px 12px;
+    background: linear-gradient(to bottom, transparent, var(--surface) 10px);
   }
   #open-stats-win, #past-btn {
     background: var(--surface-2);
@@ -961,6 +1093,7 @@ var BOOKEND_SEASON = (function () {
     width: 100%;
     margin-top: 10px;
   }
+  #open-stats-win { margin-top: 0; }
   #close-modal {
     background: transparent;
     color: var(--text-dim);
@@ -1242,6 +1375,8 @@ var BOOKEND_SEASON = (function () {
     color: #fff;
     text-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
   }
+  /* Confetti (results screen, outside the seasons) reuses the leaf motion */
+  .leaf.confetti span { width: 8px; height: 14px; border-radius: 2px; background: var(--c); }
   .leaf.snow .dot {
     width: var(--size);
     height: var(--size);
@@ -1251,7 +1386,9 @@ var BOOKEND_SEASON = (function () {
   }
   @media (prefers-reduced-motion: reduce) {
     .leaf { display: none; }
-    #timer.low { animation: none; }
+    #timer.low, .count-num, .banner-main, .typed-row .tile.new,
+    #modal-overlay.visible #win-tier,
+    #modal-overlay.visible #win-recap .recap-round { animation: none; }
   }
 </style>
 </head>
@@ -1287,17 +1424,23 @@ var BOOKEND_SEASON = (function () {
       <div class="banner" id="banner" hidden></div>
     </div>
 
-    <div class="msg" id="msg" aria-live="assertive"></div>
+    <!-- Everything under the typing row. Before each round the big
+         3-2-1 countdown takes this space over (see #countdown). -->
+    <div class="below">
+      <div id="countdown" aria-hidden="true"></div>
 
-    <div class="action-row">
-      <div class="pips" id="pips" aria-label="4 words adds 3 seconds">
-        <i></i><i></i><i></i><i></i><span class="pips-label">+3s</span>
+      <div class="msg" id="msg" aria-live="assertive"></div>
+
+      <div class="action-row">
+        <div class="pips" id="pips" aria-label="4 words adds 3 seconds">
+          <i></i><i></i><i></i><i></i><span class="pips-label">+3s</span>
+        </div>
+        <button id="submit-btn" type="button" tabindex="-1">Enter ↵</button>
       </div>
-      <button id="submit-btn" type="button" tabindex="-1">Enter ↵</button>
-    </div>
 
-    <div class="last-row" id="last-row" aria-hidden="true"></div>
-    <div class="found" id="found"></div>
+      <div class="last-row" id="last-row" aria-hidden="true"></div>
+      <div class="found" id="found"></div>
+    </div>
   </main>
 
   <!-- AFTER THE RUN: what stays on the page once the results modal closes -->
@@ -1332,8 +1475,6 @@ var BOOKEND_SEASON = (function () {
       <h1 class="logo" data-text="BookEnd">BookEnd</h1>
       <div class="intro-meta" id="intro-meta"><!-- "Puzzle #N · date" via JS --></div>
       <p class="instructions">
-        <strong>FIRST TO LAST,<br>BEAT THE CLOCK.</strong>
-        <br><br>
         - Type words that start with the first letter and end with the second:
       </p>
       <!-- Mini demo: the two letters, then a word that fits them -->
@@ -1386,7 +1527,9 @@ var BOOKEND_SEASON = (function () {
       <div class="win-line gold" id="win-best"></div>
       <div class="rank-box" id="rank-box"></div>
       <div class="recap" id="win-recap"></div>
-      <button id="share-btn">📤 Share Result</button>
+      <!-- Stays pinned to the bottom of the modal while the recap
+           scrolls, so Share is always one tap away on a phone -->
+      <div class="share-dock"><button id="share-btn">📤 Share Result</button></div>
       <button id="open-stats-win">📊 Stats &amp; Top 10</button>
       <button id="past-btn">⏪ Play past puzzles</button>
       <button id="close-modal">Close</button>
@@ -1513,8 +1656,8 @@ const ROUNDS = 4;
 const ROUND_MS = 15000;     // each round's clock
 const BONUS_WORDS = 4;      // this many words in a round...
 const BONUS_MS = 3000;      // ...adds this much to that round, once
-const READY_MS = 2300;      // "get ready" before round 1
-const BREAK_MS = 2300;      // breather between rounds
+const READY_MS = 3000;      // the 3-2-1 countdown before round 1
+const BREAK_MS = 3000;      // between rounds: crown word, next letters, 3-2-1
 const FINAL_MS = 1800;      // last crown flash before the results
 const LOW_MS = 3000;        // final seconds: the timer pulses and ticks
 const MIN_LEN = 4;          // must match tools/build_words.py
@@ -1748,11 +1891,17 @@ const tierOf = points => TIERS.find(t => points >= t[0]) || null;
    Every sound is a short synthesized tone. The context is created
    on the first tap (browsers require a gesture). The 🔊 button in
    the header mutes everything; the choice is remembered.
+
+   Every tone passes through one gentle low-pass filter (see
+   LOWPASS_HZ) on its way to the speaker. It rounds off the bright,
+   buzzy top of the sounds so nothing is harsh, without muffling them.
    ============================================================== */
 const SOUND_KEY = "bookend-sound";
 let soundOn = true;
 try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { /* ok */ }
 let audio = null;
+let audioOut = null;          // where every tone connects: the low-pass filter
+const LOWPASS_HZ = 3200;      // lower = softer and duller, higher = brighter
 
 function audioCtx() {
   if (!soundOn) return null;
@@ -1761,6 +1910,11 @@ function audioCtx() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
       audio = new Ctx();
+      audioOut = audio.createBiquadFilter();
+      audioOut.type = "lowpass";
+      audioOut.frequency.value = LOWPASS_HZ;
+      audioOut.Q.value = -3;                   // in decibels here: -3 is flat up to the cutoff, no boost or ringing
+      audioOut.connect(audio.destination);
     }
     if (audio.state === "suspended") audio.resume();
     return audio;
@@ -1777,7 +1931,7 @@ function tone(freq, delay, dur, type, vol) {
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain).connect(a.destination);
+  osc.connect(gain).connect(audioOut);
   osc.start(t);
   osc.stop(t + dur + 0.03);
 }
@@ -1793,7 +1947,8 @@ const sfx = {
   bad()     { tone(150, 0, 0.16, "sawtooth", 0.05); },
   bonus()   { tone(880, 0, 0.09, "square", 0.045); tone(1318.5, 0.085, 0.18, "square", 0.045); },
   tick()    { tone(1040, 0, 0.045, "sine", 0.05); },
-  go()      { tone(659.25, 0, 0.14, "triangle", 0.1); },
+  count()   { tone(440, 0, 0.09, "sine", 0.09); },
+  go()      { tone(880, 0, 0.2, "triangle", 0.1); },
   buzzer()  { tone(330, 0, 0.16, "triangle", 0.1); tone(220, 0.15, 0.3, "triangle", 0.1); },
   crown()   { [3, 4, 5, 7].forEach((n, k) => tone(noteFreq(n), 0.3 + k * 0.07, 0.22, "triangle", 0.08)); }
 };
@@ -1831,6 +1986,23 @@ const pairEnd = $("pair-end");
 const pipsEl = $("pips");
 const lastRow = $("last-row");
 const foundEl = $("found");
+const countEl = $("countdown");
+const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+/** Sets a number on screen, counting up (or down) to it over `ms`. */
+function tweenNumber(node, to, ms) {
+  const from = +node.dataset.v || 0;
+  node.dataset.v = to;
+  cancelAnimationFrame(node._raf);
+  if (from === to || !ms || reduceMotion) { node.textContent = to; return; }
+  const t0 = performance.now();
+  const step = t => {
+    const k = Math.min(1, (t - t0) / ms);
+    node.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) node._raf = requestAnimationFrame(step);
+  };
+  node._raf = requestAnimationFrame(step);
+}
 
 /** Tiny DOM helper. Text always goes in via textContent, never as
     HTML, because leaderboard names are typed by other players. */
@@ -1862,7 +2034,7 @@ function showPair(pair) {
 /** The word being typed. The first tile goes green when it matches the
     round's first letter, the last tile when it matches the last, and
     the big letters above light up to match. */
-function renderTyped() {
+function renderTyped(grew) {
   typedRow.textContent = "";
   const [first, last] = shownPair;
   const n = typed.length;
@@ -1872,14 +2044,14 @@ function renderTyped() {
   const endOk = n > 1 && typed[n - 1] === last;
   for (let i = 0; i < n; i++) {
     const ok = (i === 0 && startOk) || (i === n - 1 && endOk);
-    typedRow.append(el("span", "tile typed" + (ok ? " ok" : ""), typed[i]));
+    typedRow.append(el("span", "tile typed" + (ok ? " ok" : "") + (grew && i === n - 1 ? " new" : ""), typed[i]));
   }
   pairStart.classList.toggle("lit", startOk);
   pairEnd.classList.toggle("lit", endOk);
 }
 
 function renderScore(pop) {
-  $("score-num").textContent = currentPoints();
+  tweenNumber($("score-num"), currentPoints(), pop ? 350 : 0);
   if (pop) {
     scoreEl.classList.add("pop");
     setTimeout(() => scoreEl.classList.remove("pop"), 200);
@@ -1954,6 +2126,22 @@ function renderClock() {
   timeFill.classList.toggle("bonus", bonus);
   timeFill.classList.toggle("low", low && !bonus);
   timeFill.style.transform = `scaleX(${fill})`;
+  renderCountdown();
+}
+
+/** The big 3-2-1 before a round: a new digit (and a beep) each second.
+    On for "ready" and for every break that has a round after it. */
+let lastCount = null;
+const counting = () => !!state.run && !state.completed && state.run.phase !== "play" &&
+  !(state.run.phase === "break" && state.run.round === ROUNDS - 1);
+function renderCountdown() {
+  if (!counting()) { lastCount = null; return; }
+  const n = Math.min(3, Math.max(1, Math.ceil((state.run.end - Date.now()) / 1000)));
+  if (n === lastCount) return;
+  lastCount = n;
+  countEl.textContent = "";
+  countEl.append(el("span", "count-num", n));   // a fresh element restarts the animation
+  sfx.count();
 }
 
 /** Sets the whole play area up for the phase the run is in. `live`
@@ -1965,6 +2153,9 @@ function enterPhase(live) {
   ghostInput.value = "";
   showMsg("");
   lastTickSec = null;
+  lastCount = null;
+  countEl.textContent = "";
+  boardEl.classList.toggle("counting", counting());
 
   if (r.phase === "play") {
     $("round-label").textContent = `Round ${r.round + 1} of ${ROUNDS}`;
@@ -2016,10 +2207,11 @@ function enterPhase(live) {
    space bar all submit the word (a word can't contain a space).
    ============================================================== */
 function setTyped(text) {
+  const before = typed.length;
   typed = text.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, MAX_LEN);
   ghostInput.value = typed;      // keep both input paths in sync
   if (msgEl.textContent) showMsg("");
-  renderTyped();
+  renderTyped(typed.length > before);
 }
 
 /** Puts focus back in the hidden input so a phone keyboard stays up. */
@@ -2122,7 +2314,8 @@ function submitWord(quiet) {
    10. THE ROUND ENGINE
    --------------------------------------------------------------
    A run is a chain of phases, each ending at a wall-clock time:
-     ready, play 1, break, play 2, break, play 3, break, play 4, break
+     ready (3-2-1), play 1, break (3-2-1), play 2, break, play 3,
+     break, play 4, final break
    then the results. tick() runs ten times a second and steps the
    run through every phase whose end has passed, so it behaves the
    same whether it is called 100 ms late or ten minutes late.
@@ -2997,37 +3190,48 @@ function missedWords(i) {
   return [pick(6, 7), pick(8, 10)].filter(Boolean);
 }
 
-/** The compact round-by-round recap: letters, points, the words found
-    (crown word first, with its doubled points) and the missed words. */
+/** The round-by-round recap, one card per round (see .recap in the
+    CSS): the two letters and the points, the words found as chips
+    with the crown word first (showing its doubled points), then the
+    missed words as dashed chips. */
 function buildRecap(box) {
   box.textContent = "";
+  const chip = (cls, word, points) => {
+    const c = el("span", "rchip" + (cls ? " " + cls : ""), word.toUpperCase());
+    c.append(el("b", null, points));
+    return c;
+  };
   puzzle.pairs.forEach((pair, i) => {
     const words = state.rounds[i].words;
     const crown = crownOf(words);
+    const points = roundPoints(words);
     const round = el("div", "recap-round");
+    round.style.animationDelay = `${0.9 + i * 0.1}s`;   // used by the results modal's cascade
+
     const head = el("div", "recap-head");
-    head.append(el("span", null, `R${i + 1} · ${pair[0]} … ${pair[1]}`),
-                el("span", "pts", `${roundPoints(words)} pts`));
+    const tiles = el("div", "recap-pair");
+    tiles.append(el("span", null, pair[0]), el("span", null, pair[1]));
+    const pts = el("div", "recap-pts" + (points ? "" : " zero"), points);
+    pts.append(el("small", null, "pts"));
+    head.append(tiles, el("div", "recap-title", `Round ${i + 1}`), pts);
     round.append(head);
 
-    const line = el("div", "recap-words");
-    if (!words.length) line.append(el("span", "none", "No words"));
-    if (crown) line.append(el("span", "crown", `👑 ${crown.toUpperCase()} ${2 * wordPoints(crown.length)}`));
+    const found = el("div", "recap-chips");
+    if (!words.length) found.append(el("span", "recap-none", "No words this round"));
+    if (crown) found.append(chip("crown", `👑 ${crown}`, 2 * wordPoints(crown.length)));
     let crownSkipped = false;
     words.forEach(w => {
       if (w === crown && !crownSkipped) { crownSkipped = true; return; }
-      line.append(` · ${w.toUpperCase()} ${wordPoints(w.length)}`);
+      found.append(chip("", w, wordPoints(w.length)));
     });
-    round.append(line);
+    round.append(found);
 
     const missed = missedWords(i);
     if (missed.length) {
-      const m = el("div", "recap-missed", "Missed: ");
-      missed.forEach((w, k) => {
-        if (k) m.append(" · ");
-        m.append(el("b", null, w.toUpperCase()), ` (${wordPoints(w.length)} pts)`);
-      });
-      round.append(m);
+      const row = el("div", "recap-chips");
+      row.append(el("span", "recap-label", "Missed"));
+      missed.forEach(w => row.append(chip("ghost", w, wordPoints(w.length))));
+      round.append(row);
     }
     box.append(round);
   });
@@ -3064,7 +3268,8 @@ function fillWinNotes() {
 }
 
 function showResultsModal() {
-  $("final-points").textContent = currentPoints();
+  $("final-points").dataset.v = 0;
+  tweenNumber($("final-points"), currentPoints(), 900);
   if (PAST_DAY) $("win-sub").textContent = `Past Puzzle #${puzzle.number} · Practice`;
   fillAverageComparison();
   fillWinNotes();
@@ -3072,7 +3277,31 @@ function showResultsModal() {
   buildRecap($("win-recap"));
   overlay.classList.add("visible");
   if (BOOKEND_SEASON === "fall") dropLeaves();
-  if (BOOKEND_SEASON === "christmas") dropSnow();
+  else if (BOOKEND_SEASON === "christmas") dropSnow();
+  else dropConfetti();
+}
+
+/** Outside the seasons: a burst of confetti in the game's colors. */
+function dropConfetti(count = 46) {
+  const colors = ["var(--accent)", "var(--accent-2)", "var(--green)", "var(--gold)", "var(--red)"];
+  for (let i = 0; i < count; i++) {
+    const piece = document.createElement("div");
+    piece.className = "leaf confetti";
+    piece.setAttribute("aria-hidden", "true");
+    const r = (min, max) => min + Math.random() * (max - min);
+    piece.style.setProperty("--x", `${r(4, 96)}vw`);
+    piece.style.setProperty("--dur", `${r(2.8, 5)}s`);
+    piece.style.setProperty("--delay", `${r(0, 1.1)}s`);
+    piece.style.setProperty("--sway", `${r(16, 54)}px`);
+    piece.style.setProperty("--spin", `${r(-720, 720)}deg`);
+    const inner = document.createElement("span");
+    inner.style.setProperty("--c", colors[i % colors.length]);
+    piece.appendChild(inner);
+    piece.addEventListener("animationend", e => {
+      if (e.animationName === "leafFall") piece.remove();
+    });
+    document.body.appendChild(piece);
+  }
 }
 
 /** Drops a few autumn leaves from the top of the screen over the
