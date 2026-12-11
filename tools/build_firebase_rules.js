@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * Builds the Firebase Realtime Database rules for BookEnd.
+ * Builds the Firebase Realtime Database rules for WordSpan.
  *
- * BookEnd shares WordFlow's Firebase project, and a database has ONE
+ * WordSpan shares WordFlow's Firebase project, and a database has ONE
  * rules document. So this takes WordFlow's complete rules, adds a
- * /bookend branch beside them, and writes the combined file:
+ * /wordspan branch beside them, and writes the combined file:
  *
  *   node tools/build_firebase_rules.js [path/to/WordFlow/marketing/tools/firebase-rules.json]
  *
@@ -14,9 +14,9 @@
  * Paste the whole file over everything in Firebase console > Realtime
  * Database > Rules and click Publish.
  *
- * Re-run and re-paste whenever NAME_BLOCK_STRONG changes in BookEnd's
+ * Re-run and re-paste whenever NAME_BLOCK_STRONG changes in WordSpan's
  * index.html, or WordFlow's rules change. Pasting WordFlow's own rules
- * file on its own would switch BookEnd's stats and Top 10 off, so
+ * file on its own would switch WordSpan's stats and Top 10 off, so
  * always paste this combined file.
  */
 const fs = require("fs");
@@ -63,7 +63,7 @@ const int = (lo, hi) => `newData.isNumber() && newData.val() % 1 === 0 && newDat
 // strong run is 250 to 400 points), low enough to keep nonsense out.
 const MAX_POINTS = 1200, MAX_WORDS = 120, MAX_WORD_LEN = 16;
 
-const bookend = {
+const wordspan = {
   // Anonymous daily counters: each finisher adds 1 player and their points.
   daily: {
     ".read": true,
@@ -101,7 +101,7 @@ const bookend = {
       ".read": true,
       $uid: {
         // Only the player who owns a score that day may name it.
-        ".write": "auth != null && auth.uid === $uid && root.child('bookend').child('scores').child($date).child($uid).exists()",
+        ".write": "auth != null && auth.uid === $uid && root.child('wordspan').child('scores').child($date).child($uid).exists()",
         ".validate": nameOk
       }
     }
@@ -109,5 +109,5 @@ const bookend = {
 };
 
 const out = path.join(__dirname, "firebase-rules.json");
-fs.writeFileSync(out, JSON.stringify({ rules: Object.assign({}, wordflow, { bookend }) }, null, 2) + "\n");
-console.log("wrote " + out + " (WordFlow's rules + /bookend)");
+fs.writeFileSync(out, JSON.stringify({ rules: Object.assign({}, wordflow, { wordspan }) }, null, 2) + "\n");
+console.log("wrote " + out + " (WordFlow's rules + /wordspan)");

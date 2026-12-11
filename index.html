@@ -7,7 +7,7 @@
      window over it, so the game lays out in the space above the
      keyboard rather than sitting behind it. Ignored by iOS Safari. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-<title>BookEnd — Daily Word Game</title>
+<title>WordSpan — Daily Word Game</title>
 
 <!-- Icons: favicon for browser tabs, apple-touch-icon for iPhone
      link previews / home-screen bookmarks -->
@@ -37,7 +37,7 @@
    Runs in <head>, before the page paints, so there is never a flash
    of the wrong colors. Preview any theme with ?season=fall,
    ?season=christmas or ?season=off in the URL. */
-var BOOKEND_SEASON = (function () {
+var WORDSPAN_SEASON = (function () {
   function easternKey(d) {
     return new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
@@ -78,17 +78,17 @@ var BOOKEND_SEASON = (function () {
      required — relative paths are ignored by most platforms) -->
 <meta name="description" content="First to last, beat the clock. A new word game every day.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="BookEnd — Daily Word Game">
+<meta property="og:title" content="WordSpan — Daily Word Game">
 <meta property="og:description" content="First to last, beat the clock. A new puzzle every day.">
-<meta property="og:image" content="https://dailybookend.com/bookend-banner.png">
+<meta property="og:image" content="https://dailywordspan.com/wordspan-banner.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="https://dailybookend.com">
+<meta property="og:url" content="https://dailywordspan.com">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://dailybookend.com/bookend-banner.png">
+<meta name="twitter:image" content="https://dailywordspan.com/wordspan-banner.png">
 <style>
   /* ============================================================
-     BOOKEND — STYLES
+     WORDSPAN — STYLES
      Same look as its sister game WordFlow (dailywordflow.com):
      the palettes, tiles, buttons, intro card, modals and seasonal
      themes below are WordFlow's. Only the play area is new.
@@ -201,7 +201,7 @@ var BOOKEND_SEASON = (function () {
      the real one: a white copy nudged upward (::before), then the
      red gradient again on top (::after). All that is left showing of
      the white copy is a cap of snow on every upward edge. Needs
-     data-text="BookEnd" on the element. */
+     data-text="WordSpan" on the element. */
   html[data-season="christmas"] .logo { position: relative; }
   html[data-season="christmas"] .logo::before,
   html[data-season="christmas"] .logo::after {
@@ -414,7 +414,7 @@ var BOOKEND_SEASON = (function () {
     border-color: var(--tile-typed-line, var(--tile-focus));
     color: var(--tile-ink, var(--text));
   }
-  /* A typed bookend letter that matches, and the given letter it matches */
+  /* A typed first or last letter that matches, and the given letter it matches */
   .tile.ok, .tile.given.lit {
     background: var(--green);
     border-color: var(--green);
@@ -1451,7 +1451,7 @@ var BOOKEND_SEASON = (function () {
 
   <header>
     <button id="sound-btn" aria-label="Sound on" aria-pressed="true">🔊</button>
-    <h1 class="logo" data-text="BookEnd">BookEnd</h1>
+    <h1 class="logo" data-text="WordSpan">WordSpan</h1>
     <button id="stats-btn" aria-label="Your stats and today's top 10">📊</button>
   </header>
 
@@ -1527,7 +1527,7 @@ var BOOKEND_SEASON = (function () {
   <div id="intro-overlay">
     <div id="intro-card">
       <img src="apple-touch-icon.png" alt="" class="intro-icon">
-      <h1 class="logo" data-text="BookEnd">BookEnd</h1>
+      <h1 class="logo" data-text="WordSpan">WordSpan</h1>
       <div class="intro-meta" id="intro-meta"><!-- "Puzzle #N · date" via JS --></div>
       <p class="instructions">
         - Type words that start with the first letter and end with the second:
@@ -1561,7 +1561,7 @@ var BOOKEND_SEASON = (function () {
   <div id="modal-overlay">
     <div id="victory-modal" role="dialog" aria-modal="true">
       <h2>🎉 Time's Up!</h2>
-      <p id="win-sub">You finished today's BookEnd.</p>
+      <p id="win-sub">You finished today's WordSpan.</p>
       <!-- Points and (for today's puzzle) the day streak, side by side.
            The streak is the come-back-tomorrow hook, so it is always
            shown, even at 1. Past puzzles hide it: they don't count. -->
@@ -1722,8 +1722,8 @@ const MAX_LEN = 16;
 const TIERS = [[200, "💎", "Diamond"], [130, "🥇", "Gold"], [80, "🥈", "Silver"], [40, "🥉", "Bronze"]];
 
 /* The game's live address, and its sister game's. */
-const GAME_URL = "https://dailybookend.com";
-const SHARE_DOMAIN = "dailybookend.com";
+const GAME_URL = "https://dailywordspan.com";
+const SHARE_DOMAIN = "dailywordspan.com";
 
 /* ==============================================================
    2. DATE-PARSING & PUZZLE-SELECTION LOGIC
@@ -1770,15 +1770,15 @@ function puzzleFor(key) {
    else is dropped from the URL and today's puzzle loads as usual.
    A past play is practice: it never touches the global average,
    the Top 10, or personal stats and streaks, and it is not saved
-   mid-run. Best scores are kept in `bookend-past` as
+   mid-run. Best scores are kept in `wordspan-past` as
    { "YYYY-MM-DD": points }.
    ============================================================== */
 const todayKey = getEasternDateKey();   // the real Eastern date, always
-const PAST_RESULTS_KEY = "bookend-past";
+const PAST_RESULTS_KEY = "wordspan-past";
 
 function finishedTodayOnThisDevice() {
   try {   // HISTORY_KEY (§9) isn't initialized yet this early in the script
-    const h = JSON.parse(localStorage.getItem("bookend-history")) || {};
+    const h = JSON.parse(localStorage.getItem("wordspan-history")) || {};
     return !!(h[todayKey] && Number.isInteger(h[todayKey].s));
   } catch (e) { return false; }
 }
@@ -1819,7 +1819,7 @@ function loadPastResults() {
    ============================================================== */
 const puzzleKey = PAST_DAY || todayKey;   // the date of the puzzle on screen
 const puzzle = puzzleFor(puzzleKey);
-const STORAGE_KEY = PAST_DAY ? null : "bookend-state";   // past plays aren't saved mid-run
+const STORAGE_KEY = PAST_DAY ? null : "wordspan-state";   // past plays aren't saved mid-run
 
 let state = {
   date: puzzleKey,
@@ -1951,7 +1951,7 @@ const tierOf = points => TIERS.find(t => points >= t[0]) || null;
    LOWPASS_HZ) on its way to the speaker. It rounds off the bright,
    buzzy top of the sounds so nothing is harsh, without muffling them.
    ============================================================== */
-const SOUND_KEY = "bookend-sound";
+const SOUND_KEY = "wordspan-sound";
 let soundOn = true;
 try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { /* ok */ }
 let audio = null;
@@ -2485,8 +2485,8 @@ if (window.visualViewport) {
 /* ==============================================================
    11. GLOBAL DAILY STATS (Firebase Realtime Database via REST)
    --------------------------------------------------------------
-   BookEnd shares WordFlow's Firebase project, under /bookend:
-     /bookend/daily/YYYY-MM-DD = { players: N, points: total }
+   WordSpan shares WordFlow's Firebase project, under /wordspan:
+     /wordspan/daily/YYYY-MM-DD = { players: N, points: total }
    When a player finishes today's run, both are bumped atomically
    with the REST increment sentinel: no SDK, no accounts, no
    personal data. The intro divides the two for today's average.
@@ -2494,11 +2494,11 @@ if (window.visualViewport) {
    labelled as yesterday's. If neither day has data or the network
    is down, the line stays empty: stats are best-effort and never
    block the game.
-     /bookend/ref/YYYY-MM-DD/wordflow = N
+     /wordspan/ref/YYYY-MM-DD/wordflow = N
    counts arrivals from the link on WordFlow's results screen
    (?from=wordflow), once per browser per day.
    ============================================================== */
-const STATS_DB = "https://wordflow-30aa2-default-rtdb.firebaseio.com/bookend";
+const STATS_DB = "https://wordflow-30aa2-default-rtdb.firebaseio.com/wordspan";
 
 /* Today's real global average, cached once loadAverage() resolves.
    Null while in flight, if the fetch fails, or if nobody has
@@ -2549,8 +2549,8 @@ async function loadAverage() {
   const rest = params.toString();
   try { history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "")); } catch (e) { /* ok */ }
   try {
-    if (localStorage.getItem("bookend-ref") === todayKey) return;
-    localStorage.setItem("bookend-ref", todayKey);
+    if (localStorage.getItem("wordspan-ref") === todayKey) return;
+    localStorage.setItem("wordspan-ref", todayKey);
   } catch (e) { return; }
   fetch(`${STATS_DB}/ref/${todayKey}.json`, {
     method: "PATCH",
@@ -2559,7 +2559,7 @@ async function loadAverage() {
 })();
 
 /* ==============================================================
-   12. PERSONAL HISTORY (localStorage, key `bookend-history`)
+   12. PERSONAL HISTORY (localStorage, key `wordspan-history`)
    --------------------------------------------------------------
    One small record per finished day, kept on this device:
      { "2026-12-11": { n: 1, s: 118, w: 14, c: 9, lw: "chocolate",
@@ -2571,7 +2571,7 @@ async function loadAverage() {
    Only n and s are guaranteed. No account and no server: this is
    what the "Your stats" tab is built from, and it works offline.
    ============================================================== */
-const HISTORY_KEY = "bookend-history";
+const HISTORY_KEY = "wordspan-history";
 
 function loadHistory() {
   try {
@@ -2682,7 +2682,7 @@ const NAME_BLOCK_STRONG = ["fuck", "fuk", "phuck", "shit", "cunt", "nigg", "fago
   "dildo", "porn", "penis", "vagina", "pusy", "jiz", "cumshot", "blowjob",
   "handjob", "rapist", "retard", "molest", "pedophil", "paedo", "incest", "hitler",
   "wetback", "trany", "kkk", "cocksuck", "dumbas", "jackas", "milf", "scrotum",
-  "orgasm", "balsack", "nutsack", "bolock", "tity", "bookend", "wordflow", "moderator"];
+  "orgasm", "balsack", "nutsack", "bolock", "tity", "wordspan", "wordflow", "moderator"];
 const NAME_BLOCK_WORD = ["ass", "arse", "anal", "anus", "cock", "dick", "cum",
   "sex", "sexy", "rape", "tit", "tits", "boob", "boobie", "clit", "prick", "piss",
   "twat", "wank", "wanker", "spic", "chink", "kike", "gook", "coon", "negro", "dyke",
@@ -2715,10 +2715,10 @@ function nameProblem(name) {
    --------------------------------------------------------------
    Every finisher writes one score, and a top-10 finisher may add
    a display name:
-     /bookend/scores/<date>/<uid> = { p: points, c: longest crown
+     /wordspan/scores/<date>/<uid> = { p: points, c: longest crown
                                       word's length, w: words found,
                                       at: server ms }
-     /bookend/names/<date>/<uid>  = "Mark"
+     /wordspan/names/<date>/<uid>  = "Mark"
    <uid> comes from Firebase Anonymous Auth: an invisible identity
    per browser, with no sign-in screen. The security rules (source:
    tools/firebase-rules.json) allow one score per uid per day, stamp
@@ -2739,8 +2739,8 @@ function nameProblem(name) {
    stays dark: no auth calls, no Top 10 tab, no leaderboard lines.
    ============================================================== */
 const FIREBASE_API_KEY = "AIzaSyASDiniUkQy9vQ1nwN20B8rvStTPLbgVHc";   // WordFlow's project. Web API key: public by design, rules do the guarding
-const AUTH_STORE = "bookend-auth";
-const NAME_STORE = "bookend-name";
+const AUTH_STORE = "wordspan-auth";
+const NAME_STORE = "wordspan-name";
 const PERCENTILE_MIN_PLAYERS = 5;
 
 let authInFlight = null;
@@ -3339,8 +3339,8 @@ function showResultsModal() {
   fillBoardLines();
   buildRecap($("win-recap"));
   overlay.classList.add("visible");
-  if (BOOKEND_SEASON === "fall") dropLeaves();
-  else if (BOOKEND_SEASON === "christmas") dropSnow();
+  if (WORDSPAN_SEASON === "fall") dropLeaves();
+  else if (WORDSPAN_SEASON === "christmas") dropSnow();
   else dropConfetti();
 }
 
@@ -3476,7 +3476,7 @@ pastOverlay.addEventListener("click", e => { if (e.target === pastOverlay) close
 document.addEventListener("keydown", e => { if (pastOpen && e.key === "Escape") closePast(); });
 
 /* Spoiler-free share text: no words and no letters.
-     BookEnd #1 · 118 pts 🔥5
+     WordSpan #1 · 118 pts 🔥5
      R1: 🟩🟩🟩🟨⏱ 👑7
    One square per word, in the order typed, colored by length
    (🟩 4-5 letters, 🟨 6-7, 🟧 8+). ⏱ = that round's 4-word time bank
@@ -3485,7 +3485,7 @@ const SHARE_MAX_SQUARES = 12;
 function buildShareText() {
   const points = currentPoints();
   const streak = !PAST_DAY && winNotes && winNotes.streak ? ` 🔥${winNotes.streak}` : "";
-  const head = `BookEnd #${puzzle.number}${PAST_DAY ? " (Archive)" : ""} · ${points} pts${streak}`;
+  const head = `WordSpan #${puzzle.number}${PAST_DAY ? " (Archive)" : ""} · ${points} pts${streak}`;
   const rows = state.rounds.map((rd, i) => {
     const squares = rd.words.slice(0, SHARE_MAX_SQUARES)
       .map(w => (w.length >= 8 ? "🟧" : w.length >= 6 ? "🟨" : "🟩")).join("");
@@ -3546,14 +3546,14 @@ const introOverlay = $("intro-overlay");
 const startBtn = $("start-btn");
 
 // Seasonal logo on the intro card (see SEASONAL THEME in <head>).
-if (BOOKEND_SEASON) {
+if (WORDSPAN_SEASON) {
   // Christmas shows the logo with no background square, so the page's
   // falling snow is what sits behind it (see .intro-icon in the CSS).
-  document.querySelector(".intro-icon").src = BOOKEND_SEASON === "christmas"
-    ? "bookend-logo-christmas.png"
-    : `apple-touch-icon-${BOOKEND_SEASON}.png`;
+  document.querySelector(".intro-icon").src = WORDSPAN_SEASON === "christmas"
+    ? "wordspan-logo-christmas.png"
+    : `apple-touch-icon-${WORDSPAN_SEASON}.png`;
 }
-if (BOOKEND_SEASON === "christmas") $("tagline-emoji").textContent = "🎄";
+if (WORDSPAN_SEASON === "christmas") $("tagline-emoji").textContent = "🎄";
 
 // "Puzzle #1 · December 11, 2026": the date key is parsed as UTC and
 // formatted as UTC so the displayed date matches the Eastern-time

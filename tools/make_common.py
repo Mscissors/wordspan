@@ -1,4 +1,4 @@
-"""Builds tools/src/common.txt: the everyday words BookEnd may show a
+"""Builds tools/src/common.txt: the everyday words WordSpan may show a
 player under "Words you missed", most common first.
 
 It takes a word-frequency list (one "word<TAB>count" per line, most

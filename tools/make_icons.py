@@ -1,16 +1,16 @@
-"""Draws BookEnd's icons, in WordFlow's style: gradient letter tiles on
+"""Draws WordSpan's icons, in WordFlow's style: gradient letter tiles on
 a near-black background with a gold accent.
 
-The mark is the game itself: a B tile and a D tile (the first and last
-letters of "BookEnd") with three gold dots between them.
+The mark is the game itself: a W tile and an N tile (the first and last
+letters of "WordSpan") with three gold dots between them.
 
 Writes, into the repo root, for the default theme and each season:
-  bookend-app-icon[-season].png      1024 x 1024
+  wordspan-app-icon[-season].png      1024 x 1024
   apple-touch-icon[-season].png      180 x 180
   favicon[-season].png               64 x 64
-plus bookend-logo-christmas.png (the mark alone on a transparent
+plus wordspan-logo-christmas.png (the mark alone on a transparent
 background, shown on the intro screen in December so the page's snow
-falls behind it) and bookend-banner.png (1200 x 630, the link preview).
+falls behind it) and wordspan-banner.png (1200 x 630, the link preview).
 
 usage: python3 tools/make_icons.py
 """
@@ -70,13 +70,13 @@ def tile(side, colors, letter, snow):
 
 
 def mark(width, theme, transparent=False):
-    """The B ••• D mark, `width` px wide, RGBA with no background."""
+    """The W ••• N mark, `width` px wide, RGBA with no background."""
     _, left, right, gold, snow = THEMES[theme]
     side = round(width * 0.36)
     gap = width - 2 * side
     img = Image.new("RGBA", (width, side), (0, 0, 0, 0))
-    img.alpha_composite(tile(side, left, "B", snow), (0, 0))
-    img.alpha_composite(tile(side, right, "D", snow), (width - side, 0))
+    img.alpha_composite(tile(side, left, "W", snow), (0, 0))
+    img.alpha_composite(tile(side, right, "N", snow), (width - side, 0))
     s = 4
     dots = Image.new("RGBA", (gap * s, side * s), (0, 0, 0, 0))
     dd = ImageDraw.Draw(dots)
@@ -114,11 +114,11 @@ def banner():
     img.alpha_composite(m, ((w - m.width) // 2, 110))
     d = ImageDraw.Draw(img)
     title = ImageFont.truetype(FONT, 110)
-    # "BookEnd" in the blue-to-purple gradient
-    box = d.textbbox((0, 0), "BookEnd", font=title)
+    # "WordSpan" in the blue-to-purple gradient
+    box = d.textbbox((0, 0), "WordSpan", font=title)
     tw, th = box[2] - box[0], box[3] - box[1]
     text_mask = Image.new("L", (tw, th + 20), 0)
-    ImageDraw.Draw(text_mask).text((-box[0], -box[1]), "BookEnd", font=title, fill=255)
+    ImageDraw.Draw(text_mask).text((-box[0], -box[1]), "WordSpan", font=title, fill=255)
     grad = gradient((tw, th + 20), (91, 140, 255), (124, 91, 255))
     img.paste(grad, ((w - tw) // 2, 345), text_mask)
     sub = ImageFont.truetype(FONT, 40)
@@ -132,11 +132,11 @@ def main():
     for theme in THEMES:
         suffix = f"-{theme}" if theme else ""
         big = icon(1024, theme)
-        big.save(os.path.join(ROOT, f"bookend-app-icon{suffix}.png"), optimize=True)
+        big.save(os.path.join(ROOT, f"wordspan-app-icon{suffix}.png"), optimize=True)
         big.resize((180, 180), Image.LANCZOS).save(os.path.join(ROOT, f"apple-touch-icon{suffix}.png"), optimize=True)
         big.resize((64, 64), Image.LANCZOS).save(os.path.join(ROOT, f"favicon{suffix}.png"), optimize=True)
-    mark(400, "christmas").save(os.path.join(ROOT, "bookend-logo-christmas.png"), optimize=True)
-    banner().save(os.path.join(ROOT, "bookend-banner.png"), optimize=True)
+    mark(400, "christmas").save(os.path.join(ROOT, "wordspan-logo-christmas.png"), optimize=True)
+    banner().save(os.path.join(ROOT, "wordspan-banner.png"), optimize=True)
     print("icons written")
 
 
