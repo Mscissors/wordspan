@@ -111,7 +111,7 @@ def banner():
     w, h = 1200, 630
     img = Image.new("RGBA", (w, h), THEMES[""][0] + (255,))
     m = mark(520, "")
-    img.alpha_composite(m, ((w - m.width) // 2, 142))   # mark + title, centered as a pair
+    img.alpha_composite(m, ((w - m.width) // 2, 110))
     d = ImageDraw.Draw(img)
     title = ImageFont.truetype(FONT, 110)
     # "WordSpan" in the blue-to-purple gradient
@@ -120,7 +120,11 @@ def banner():
     text_mask = Image.new("L", (tw, th + 20), 0)
     ImageDraw.Draw(text_mask).text((-box[0], -box[1]), "WordSpan", font=title, fill=255)
     grad = gradient((tw, th + 20), (91, 140, 255), (124, 91, 255))
-    img.paste(grad, ((w - tw) // 2, 377), text_mask)
+    img.paste(grad, ((w - tw) // 2, 345), text_mask)
+    sub = ImageFont.truetype(FONT, 40)
+    line = "Span the letters. Stretch your vocabulary."
+    sb = d.textbbox((0, 0), line, font=sub)
+    d.text(((w - (sb[2] - sb[0])) / 2, 500), line, font=sub, fill=(238, 240, 246, 255))
     return img
 
 

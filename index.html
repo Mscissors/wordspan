@@ -76,10 +76,10 @@ var WORDSPAN_SEASON = (function () {
 <!-- Search & social metadata: og:image is what iMessage, WhatsApp,
      Discord, etc. display when the link is shared (absolute URL
      required — relative paths are ignored by most platforms) -->
-<meta name="description" content="A new word game every day.">
+<meta name="description" content="Span the letters. Stretch your vocabulary. A new word game every day.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="WordSpan — Daily Word Game">
-<meta property="og:description" content="A new puzzle every day.">
+<meta property="og:description" content="Span the letters. Stretch your vocabulary. A new puzzle every day.">
 <meta property="og:image" content="https://dailywordspan.com/wordspan-banner.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -1008,6 +1008,13 @@ var WORDSPAN_SEASON = (function () {
     max-width: 480px;
   }
 
+  /* The tagline pops in full-brightness white, unlike the dim body text */
+  .instructions strong {
+    color: var(--text);
+    font-size: 1.06em;
+    letter-spacing: 0.5px;
+  }
+
   .intro-icon { width: 64px; height: 64px; border-radius: 14px; }
   /* The Christmas logo is a transparent cutout (wider than tall), not
      a rounded square: same height on screen, natural width. */
@@ -1581,6 +1588,8 @@ var WORDSPAN_SEASON = (function () {
       <h1 class="logo" data-text="WordSpan">WordSpan</h1>
       <div class="intro-meta" id="intro-meta"><!-- "Puzzle #N · date" via JS --></div>
       <p class="instructions">
+        <strong>SPAN THE LETTERS.<br>STRETCH YOUR VOCABULARY.</strong>
+        <br><br>
         - Type words that start with the first letter and end with the second:
       </p>
       <!-- Mini demo: the two letters, then a word that fits them -->
