@@ -89,16 +89,17 @@ var WORDSPAN_SEASON = (function () {
 <style>
   /* ============================================================
      WORDSPAN — STYLES
-     Same look as its sister game WordFlow (dailywordflow.com):
-     the palettes, tiles, buttons, intro card, modals and seasonal
-     themes below are WordFlow's. Only the play area is new.
+     The palettes, the layout of each screen and the seasonal themes
+     are shared with its sister game WordFlow (dailywordflow.com).
+     The finish is WordSpan's own: tiles and buttons are solid pieces
+     with an edge under them, panels are lit from above, icons are
+     drawn (not emoji), and the page has a lit, grained backdrop.
      ============================================================ */
   :root {
     /* Default (non-seasonal) palette */
     --bg: #0f1117;
     --surface: #1a1d27;
     --surface-2: #232736;
-    --tile-empty: #2a2f40;
     --tile-border: #3a4056;
     --tile-focus: #4a5578;
     --text: #eef0f6;
@@ -106,7 +107,6 @@ var WORDSPAN_SEASON = (function () {
     --accent: #5b8cff;
     --accent-2: #7c5bff;
     --green: #35c47c;
-    --green-dark: #2a9d63;
     --red: #ff4757;
     --gold: #ffd166;
     --gold-2: #ffb347;
@@ -115,16 +115,63 @@ var WORDSPAN_SEASON = (function () {
     --start-glow: rgba(91, 140, 255, 0.35);
     --start-glow-2: rgba(124, 91, 255, 0.6);
     --overlay-dim: rgba(8, 10, 15, 0.75);
-    --radius: 12px;
+    --radius: 14px;
     --tile-size: clamp(38px, 9vw, 52px);
     --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
     --display: 'Fredoka', var(--font);
+
+    /* MATERIALS. Tiles, buttons and badges are drawn as solid pieces
+       lit from above: a face that runs from -top to -bot, standing on
+       a darker -edge. Every theme sets this whole list, in plain
+       colors, so nothing here depends on a newer browser.
+         tile   a letter the player types
+         given  the round's two letters
+         ok     green: a letter that matches, a word that scored
+         gold   points
+         btn    the edge under a main button (its face is the accent) */
+    --tile-top: #373d57;
+    --tile-bot: #282d41;
+    --tile-edge: #10121b;
+    --tile-line: #4b5273;
+    --tile-ink: #eef0f6;
+    --tile-typed-line: #6672a0;
+    --tile-shine: rgba(255, 255, 255, 0.12);     /* the lit top rim of a tile */
+    --ink-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);   /* under a light letter on a dark tile */
+    --given-top: #34498f;
+    --given-bot: #232f5e;
+    --given-edge: #0d1330;
+    --given-line: #6f9bff;
+    --given-ink: #e9f0ff;
+    --given-glow: rgba(91, 140, 255, 0.38);
+    --ok-top: #4bdc93;
+    --ok-bot: #2bb46f;
+    --ok-edge: #16774a;
+    --ok-glow: rgba(53, 196, 124, 0.45);
+    --gold-top: #ffe596;
+    --gold-bot: #ffb841;
+    --gold-edge: #b06f12;
+    --gold-ink: #3d2600;
+    --btn-edge: #3a2fa6;
+
+    /* SURFACES */
+    --hairline: rgba(255, 255, 255, 0.09);   /* the light rim on panels, chips and wells */
+    --well: rgba(0, 0, 0, 0.28);             /* a hollow pressed into the page */
+    --rule: var(--tile-border);              /* the line under the header */
+
+    /* THE BACKDROP: a wash of light at the top of the page, a fainter
+       one in the bottom corner, and a fine film grain over both so the
+       dark never looks flat. */
+    --glow-top: rgba(91, 140, 255, 0.22);
+    --glow-low: rgba(124, 91, 255, 0.12);
+    --atmo: radial-gradient(ellipse 120% 52% at 50% -6%, var(--glow-top), transparent 70%),
+            radial-gradient(ellipse 90% 46% at 106% 106%, var(--glow-low), transparent 70%);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   /* DISPLAY TYPEFACE: Fredoka, a rounded face (open license, see
      fonts/OFL.txt), served from this site. It is used for the game's
      "voice": the logo, letter tiles, numbers, the countdown, banners
-     and the START button (the list is at the end of this stylesheet).
+     and buttons (the list is at the end of this stylesheet).
      Sentences stay in the system font. To change the typeface, swap
      the file and the name here and in --display above. */
   @font-face {
@@ -139,7 +186,6 @@ var WORDSPAN_SEASON = (function () {
     --bg: #17110d;
     --surface: #221913;
     --surface-2: #2e231a;
-    --tile-empty: #352920;
     --tile-border: #4d3b2c;
     --tile-focus: #6e5440;
     --text: #f7eee3;
@@ -147,7 +193,6 @@ var WORDSPAN_SEASON = (function () {
     --accent: #f28c28;
     --accent-2: #c8402c;
     --green: #6f9a3c;
-    --green-dark: #587c2f;
     --red: #d9412f;
     --gold: #f2b544;
     --gold-2: #e8892b;
@@ -156,6 +201,29 @@ var WORDSPAN_SEASON = (function () {
     --start-glow: rgba(242, 140, 40, 0.35);
     --start-glow-2: rgba(200, 64, 44, 0.6);
     --overlay-dim: rgba(12, 8, 5, 0.75);
+    --tile-top: #46372b;
+    --tile-bot: #33271e;
+    --tile-edge: #130d09;
+    --tile-line: #5f4a38;
+    --tile-ink: #f7eee3;
+    --tile-typed-line: #866851;
+    --given-top: #6a431e;
+    --given-bot: #482c12;
+    --given-edge: #1d1006;
+    --given-line: #f59a3c;
+    --given-ink: #fff0de;
+    --given-glow: rgba(242, 140, 40, 0.35);
+    --ok-top: #8dba50;
+    --ok-bot: #668f36;
+    --ok-edge: #3d5c1d;
+    --ok-glow: rgba(111, 154, 60, 0.45);
+    --gold-top: #f9d176;
+    --gold-bot: #e8922d;
+    --gold-edge: #96550f;
+    --gold-ink: #3b2203;
+    --btn-edge: #7a2212;
+    --glow-top: rgba(242, 140, 40, 0.18);
+    --glow-low: rgba(200, 64, 44, 0.12);
   }
 
   /* Christmas palette: a snowy winter night. Cold evergreen background,
@@ -164,7 +232,6 @@ var WORDSPAN_SEASON = (function () {
     --bg: #0a161b;
     --surface: #11232b;
     --surface-2: #1a323c;
-    --tile-empty: #223b46;
     --tile-border: #36586a;
     --tile-focus: #4f7c92;
     --text: #f3f8fa;
@@ -172,7 +239,6 @@ var WORDSPAN_SEASON = (function () {
     --accent: #f0434e;
     --accent-2: #be1c36;
     --green: #2aa55c;
-    --green-dark: #1c8347;
     --red: #ff4d5a;
     --gold: #ffd14d;
     --gold-2: #f5a53a;
@@ -185,17 +251,34 @@ var WORDSPAN_SEASON = (function () {
     /* Snow-white tiles with dark letters. Red is the error color, so
        the two letters the game gives away sit on ice blue instead of
        the red accent: blue is given, green is right, red is wrong. */
-    --tile-bg: #ffffff;
+    --tile-top: #ffffff;
+    --tile-bot: #e4eff7;
+    --tile-edge: #8fb4cc;
     --tile-line: #c6dbe8;
     --tile-ink: #10222b;
     --tile-typed-line: #5fa8dc;
-    --tile-shade: inset 0 -3px 0 rgba(150, 190, 215, 0.35);
-    --given-bg: #d6ecfb;
+    --tile-shine: rgba(255, 255, 255, 0.95);
+    --ink-shadow: none;
+    --given-top: #e6f4ff;
+    --given-bot: #c2e1f8;
+    --given-edge: #5f9dcc;
     --given-line: #7dbff0;
     --given-ink: #135fa8;
+    --given-glow: rgba(125, 191, 240, 0.4);
+    --ok-top: #37c06f;
+    --ok-bot: #229a52;
+    --ok-edge: #136836;
+    --ok-glow: rgba(42, 165, 92, 0.45);
+    --gold-top: #ffe283;
+    --gold-bot: #f7ab3a;
+    --gold-edge: #ad6c10;
+    --gold-ink: #3d2600;
+    --btn-edge: #7a0f22;
+    --rule: rgba(255, 255, 255, 0.35);   /* a frosted line under the header */
+    /* Moonlight at the top instead of the red accent; the snow does the rest. */
+    --glow-top: rgba(130, 200, 255, 0.13);
+    --glow-low: rgba(42, 165, 92, 0.08);
   }
-  /* A frosted line under the header instead of the dark rule. */
-  html[data-season="christmas"] header { border-bottom-color: rgba(255, 255, 255, 0.35); }
 
   /* Snow settled on the logo. Two copies of the word are stacked on
      the real one: a white copy nudged upward (::before), then the
@@ -231,8 +314,8 @@ var WORDSPAN_SEASON = (function () {
      layer is a repeating pattern of dots one pattern-height taller
      than the screen, slid down by exactly one pattern-height on a
      loop, so the loop has no seam and only a transform is animated.
-     It sits behind the content and never catches taps. */
-  html[data-season="christmas"] body { background: transparent; }
+     It sits behind the content (and in front of the backdrop) and
+     never catches taps. */
   html[data-season="christmas"] body::before,
   html[data-season="christmas"] body::after,
   html[data-season="christmas"] #intro-overlay::before,
@@ -300,10 +383,23 @@ var WORDSPAN_SEASON = (function () {
 
   html, body {
     height: 100%;
-    background: var(--bg);
     color: var(--text);
     font-family: var(--font);
     -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+  html { background: var(--bg); }
+
+  /* The backdrop (see --atmo and --grain in :root). It is a layer of
+     its own, pinned to the screen behind everything, so it stays put
+     while a long results page scrolls over it. */
+  html::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-image: var(--grain), var(--atmo);
   }
 
   body {
@@ -315,14 +411,16 @@ var WORDSPAN_SEASON = (function () {
     overflow-x: hidden;
   }
 
-  /* A soft glow of the accent color at the top of the page, so the
-     background isn't flat. Not at Christmas: the snow is the backdrop. */
-  html:not([data-season="christmas"]) body,
-  html:not([data-season="christmas"]) #intro-overlay {
-    background-image: radial-gradient(ellipse 90% 46% at 50% 0%,
-      color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
-    background-repeat: no-repeat;
+  /* Drawn icons (the shapes are in the <svg> at the top of <body>).
+     Each takes the color and the size of the text it sits in. */
+  .ico {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+    vertical-align: -0.2em;
   }
+  .ico.gold { color: var(--gold); }
+  .ico.flame { color: var(--gold-2); }
 
   /* ---------- Header ---------- */
   header {
@@ -332,19 +430,30 @@ var WORDSPAN_SEASON = (function () {
     align-items: center;
     justify-content: center;
     position: relative;
-    padding: 10px 0 4px;
-    border-bottom: 1px solid var(--surface-2);
+    padding: 8px 0 8px;
     margin-bottom: 6px;
+  }
+  /* The line under it fades out toward both ends */
+  header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--rule) 18%, var(--rule) 82%, transparent);
   }
 
   .logo {
-    font-size: clamp(1.5rem, 6vw, 2rem);
-    font-weight: 800;
-    letter-spacing: 1px;
+    font-size: clamp(1.6rem, 6.4vw, 2.1rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.5px;
     background: linear-gradient(90deg, var(--accent), var(--accent-2));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.3)) drop-shadow(0 4px 14px var(--start-glow));
   }
 
   .puzzle-meta {
@@ -376,51 +485,106 @@ var WORDSPAN_SEASON = (function () {
     border: none;
     cursor: pointer;
     border-radius: var(--radius);
-    font-weight: 700;
-    transition: transform 0.12s ease, filter 0.2s ease, opacity 0.2s;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    transition: transform 0.12s ease, filter 0.2s ease, opacity 0.2s, box-shadow 0.12s ease;
   }
   button:active { transform: scale(0.96); }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  /* ---------- Tiles (WordFlow's) ---------- */
+  /* MAIN BUTTONS: the one that matters most on each screen (START,
+     Enter, Share, Show results, Save). A solid piece like the tiles:
+     a glossy face on a darker edge, and it sinks onto that edge when
+     pressed. --face, --edge and --glow recolor it (Share is green). */
+  #start-btn, #submit-btn, #show-results, #share-btn, .name-form button {
+    --face: linear-gradient(135deg, var(--accent), var(--accent-2));
+    --edge: var(--btn-edge);
+    --glow: var(--start-glow);
+    --lift: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #fff;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 58%), var(--face);
+    box-shadow: 0 var(--lift) 0 var(--edge), 0 calc(var(--lift) + 6px) 20px var(--glow),
+                inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+  #start-btn:active, #submit-btn:active, #show-results:active, #share-btn:active, .name-form button:active {
+    transform: translateY(calc(var(--lift) - 1px));
+    box-shadow: 0 1px 0 var(--edge), 0 3px 10px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+
+  /* QUIET BUTTONS: everything else that is still a button: a dark
+     raised face with a light rim. */
+  #open-stats-win, #past-btn, #stats-btn, #sound-btn, #stats-close, #past-close {
+    color: var(--text);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--hairline);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 var(--hairline);
+  }
+
+  /* ---------- Tiles ----------
+     A tile is a solid keycap: a face lit from above, standing on a
+     darker edge (--depth tall), with a soft shadow on the page under
+     it. The colors come from the theme's material list (see :root). */
   .tile {
+    --depth: 3px;
+    position: relative;
     width: var(--tile-size);
     height: var(--tile-size);
     flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: calc(var(--tile-size) * 0.5);
-    font-weight: 700;
+    font-size: calc(var(--tile-size) * 0.54);
+    font-weight: 600;
     text-transform: uppercase;
-    border-radius: 8px;
-    /* The --tile-* and --given-* names are optional per-theme
-       overrides (the Christmas theme sets them for white tiles);
-       every other theme falls through to the shared palette. */
-    background: var(--tile-bg, var(--tile-empty));
-    border: 2px solid var(--tile-line, var(--tile-border));
-    color: var(--tile-ink, var(--text));
-    box-shadow: var(--tile-shade, none);
+    border-radius: calc(var(--tile-size) * 0.2);
+    background: linear-gradient(180deg, var(--tile-top), var(--tile-bot));
+    border: 1.5px solid var(--tile-line);
+    color: var(--tile-ink);
+    text-shadow: var(--ink-shadow);
+    box-shadow: 0 var(--depth) 0 var(--tile-edge), 0 calc(var(--depth) + 4px) 10px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 var(--tile-shine);
   }
-  /* The round's two letters: given, not earned */
+  /* The round's two letters: given, not earned. They glow a little. */
   .tile.given {
-    background: var(--given-bg, var(--surface-2));
-    border-color: var(--given-line, var(--accent));
-    color: var(--given-ink, var(--accent));
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    isolation: isolate;
+    background: linear-gradient(180deg, var(--given-top), var(--given-bot));
+    border-color: var(--given-line);
+    color: var(--given-ink);
+    box-shadow: 0 var(--depth) 0 var(--given-edge), 0 calc(var(--depth) + 5px) 14px rgba(0, 0, 0, 0.35),
+                0 0 18px var(--given-glow), inset 0 1px 0 var(--tile-shine);
+    transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   }
+  /* A gradient can't fade into another, so the green face of a matched
+     letter is a second layer under the letter that fades in over the
+     blue one. */
+  .tile.given::after {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, var(--ok-top), var(--ok-bot));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .tile.given.lit::after { opacity: 1; }
   /* Letters the player is typing */
-  .tile.typed {
-    border-color: var(--tile-typed-line, var(--tile-focus));
-    color: var(--tile-ink, var(--text));
-  }
+  .tile.typed { border-color: var(--tile-typed-line); }
   /* A typed first or last letter that matches, and the given letter it matches */
   .tile.ok, .tile.given.lit {
-    background: var(--green);
-    border-color: var(--green);
+    border-color: var(--ok-top);
     color: #fff;
-    box-shadow: none;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    box-shadow: 0 var(--depth) 0 var(--ok-edge), 0 calc(var(--depth) + 4px) 10px rgba(0, 0, 0, 0.3),
+                0 0 16px var(--ok-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
+  .tile.ok { background: linear-gradient(180deg, var(--ok-top), var(--ok-bot)); }
   @keyframes flipIn {
     0%   { transform: rotateX(90deg); }
     100% { transform: rotateX(0deg); }
@@ -453,9 +617,9 @@ var WORDSPAN_SEASON = (function () {
 
   .round-label {
     color: var(--text-dim);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 1.5px;
+    letter-spacing: 2px;
     text-transform: uppercase;
   }
 
@@ -465,7 +629,7 @@ var WORDSPAN_SEASON = (function () {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 14px;   /* room for the captions that hang under the letters */
+    margin-bottom: 17px;   /* room for the captions that hang under the letters */
   }
   /* Each of the round's two letters, with its caption underneath:
      "Starts with" and "Ends with". The caption hangs below the tile
@@ -477,19 +641,28 @@ var WORDSPAN_SEASON = (function () {
     top: 100%;
     left: 50%;
     transform: translateX(-50%);
-    margin-top: 4px;
+    margin-top: 8px;
     white-space: nowrap;
     color: var(--text-dim);
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     font-weight: 700;
-    letter-spacing: 1px;
+    letter-spacing: 1.2px;
     text-transform: uppercase;
     transition: color 0.15s ease;
   }
   .tile.lit + .pair-cap { color: var(--green); }
   .pair { display: flex; align-items: center; gap: 10px; }
-  .pair .tile { --tile-size: clamp(46px, 13vw, 58px); }
-  .pair-dots { color: var(--tile-border); font-size: 1.3rem; letter-spacing: 3px; user-select: none; }
+  .pair .tile { --tile-size: clamp(46px, 13vw, 58px); --depth: 4px; }
+  /* Three dots between the letters: the part the player fills in.
+     (Shared with the demo on the intro screen.) */
+  .pair-dots, .demo-dots { display: flex; align-items: center; gap: 5px; user-select: none; }
+  .pair-dots i, .demo-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tile-border);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  }
 
   /* Countdown, left of the letters (as in WordFlow) */
   #timer, #score {
@@ -497,19 +670,21 @@ var WORDSPAN_SEASON = (function () {
     min-width: 64px;
     padding: 0 10px;
     border-radius: 17px;
-    font-weight: 800;
-    font-size: 0.95rem;
+    font-weight: 600;
+    font-size: 1.02rem;
     font-variant-numeric: tabular-nums;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 5px;
   }
+  #timer .ico, #score .ico { width: 15px; height: 15px; }
   #timer {
-    background: var(--surface-2);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
     color: var(--text);
     border: 1px solid var(--tile-border);
-    transition: background 0.3s ease, color 0.3s ease;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 var(--hairline);
+    transition: color 0.3s ease, border-color 0.3s ease;
   }
   /* Last 3 seconds: turn red and pulse */
   @keyframes timerPulse {
@@ -517,9 +692,10 @@ var WORDSPAN_SEASON = (function () {
     50%      { transform: scale(1.12); }
   }
   #timer.low {
-    background: var(--red);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), var(--red);
     border-color: var(--red);
     color: #fff;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 18px var(--strike-glow);
     animation: timerPulse 1s ease infinite;
   }
   /* The 4-word time bank just paid out: a green "+3s!" that punches
@@ -530,35 +706,38 @@ var WORDSPAN_SEASON = (function () {
     100% { transform: scale(1.12); }
   }
   #timer.bonus {
-    background: var(--green);
-    border-color: var(--green);
+    background: linear-gradient(180deg, var(--ok-top), var(--ok-bot));
+    border-color: var(--ok-top);
     color: #fff;
-    box-shadow: 0 0 18px color-mix(in srgb, var(--green) 70%, transparent);
+    box-shadow: 0 2px 0 var(--ok-edge), 0 0 20px var(--ok-glow);
     animation: bonusPunch 0.45s ease-out both;
   }
-  /* Score, right of the letters */
+  /* Score, right of the letters: a gold coin of a badge */
   #score {
-    background: var(--gold);
-    color: #1a1a1a;
-    box-shadow: 0 4px 14px var(--hint-glow);
+    background: linear-gradient(180deg, var(--gold-top), var(--gold-bot));
+    color: var(--gold-ink);
+    box-shadow: 0 2px 0 var(--gold-edge), 0 6px 16px var(--hint-glow),
+                inset 0 1px 0 rgba(255, 255, 255, 0.65);
     transition: transform 0.18s ease;
   }
   #score.pop { transform: scale(1.22); }
 
+  /* The clock as a bar: a glossy fill in a groove cut into the page */
   .time-bar {
     position: relative;
     width: 100%;
-    height: 5px;
-    border-radius: 3px;
-    background: var(--surface-2);
+    height: 7px;
+    border-radius: 4px;
+    background: var(--well);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 var(--hairline);
     overflow: hidden;
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
   /* +3 seconds: the bar swells and glows green, the fill springs back
      up to its new length, and a streak of light runs along the bar. */
   .time-bar.bonus {
-    transform: scaleY(2.2);
-    box-shadow: 0 0 14px color-mix(in srgb, var(--green) 80%, transparent);
+    transform: scaleY(1.7);
+    box-shadow: 0 0 14px var(--ok-glow);
   }
   .time-bar.bonus #time-fill { transition: transform 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
   .time-bar.bonus::after {
@@ -575,34 +754,67 @@ var WORDSPAN_SEASON = (function () {
     from { transform: translateX(-100%); }
     to   { transform: translateX(250%); }
   }
+  /* --bar is the fill's color; the gloss is laid over whatever it is */
   #time-fill {
+    --bar: linear-gradient(90deg, var(--accent), var(--accent-2));
     height: 100%;
     width: 100%;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 62%), var(--bar);
     transform-origin: left center;
     transition: transform 0.1s linear;
   }
   /* Christmas: the accent is red, and red here must only ever mean
      "almost out of time", so the bar runs in frost blue instead. */
-  html[data-season="christmas"] #time-fill { background: var(--frost); }
-  #time-fill.low, html[data-season="christmas"] #time-fill.low { background: var(--red); }
-  #time-fill.bonus, html[data-season="christmas"] #time-fill.bonus { background: var(--green); }
+  html[data-season="christmas"] #time-fill { --bar: linear-gradient(var(--frost), var(--frost)); }
+  #time-fill.low, html[data-season="christmas"] #time-fill.low { --bar: linear-gradient(var(--red), var(--red)); }
+  #time-fill.bonus, html[data-season="christmas"] #time-fill.bonus { --bar: linear-gradient(var(--green), var(--green)); }
+
+  /* Last 3 seconds: the edges of the screen breathe red. A layer of
+     its own (#vignette), so only its opacity is animated. */
+  #vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 40%, transparent 52%, var(--strike-glow) 130%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  html.low-time #vignette { animation: vignettePulse 1s ease-in-out infinite; }
+  @keyframes vignettePulse {
+    0%, 100% { opacity: 0.35; }
+    50%      { opacity: 1; }
+  }
 
   /* The word being typed, or a banner between rounds */
   .type-zone {
     width: 100%;
-    min-height: 56px;
+    min-height: 58px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .typed-row { display: flex; gap: 4px; justify-content: center; --n: 1; }
+  /* The typed word sits in a shallow tray pressed into the page */
+  .typed-row {
+    --n: 1;
+    width: 100%;
+    min-height: 58px;
+    padding: 0 8px 3px;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    background: var(--well);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 0 var(--hairline);
+  }
   .typed-row[hidden], .banner[hidden] { display: none; }
   /* Tiles shrink so even a 16-letter word fits the width of a phone */
   .typed-row .tile {
-    --tile-size: min(46px, calc((min(100vw, 480px) - 24px - (var(--n) - 1) * 4px) / var(--n)));
+    --tile-size: min(46px, calc((min(100vw, 480px) - 40px - (var(--n) - 1) * 4px) / var(--n)));
+    --depth: min(3px, calc(var(--tile-size) * 0.12));
   }
-  .typed-row.shake { animation: shake 0.4s ease; }
   /* Each letter lands with a small pop as it is typed */
   @keyframes keyPop {
     0%   { transform: scale(0.7); }
@@ -610,12 +822,50 @@ var WORDSPAN_SEASON = (function () {
     100% { transform: scale(1); }
   }
   .typed-row .tile.new { animation: keyPop 0.13s ease-out both; }
-  .type-hint { color: var(--text-dim); font-size: 0.95rem; }
+  /* A rejected word shakes and its tiles flash red */
+  .typed-row.shake { animation: shake 0.4s ease; }
+  .typed-row.shake .tile { animation: badFlash 0.5s ease both; }
+  @keyframes badFlash {
+    0%, 50% {
+      border-color: var(--red);
+      box-shadow: 0 var(--depth) 0 var(--tile-edge), 0 0 14px var(--strike-glow);
+    }
+  }
+  /* Nothing typed yet: a blinking caret and a prompt */
+  .type-hint { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: 0.95rem; }
+  .type-hint::before {
+    content: "";
+    width: 2px;
+    height: 1.3em;
+    border-radius: 1px;
+    background: var(--given-line);
+    animation: caretBlink 1.1s steps(1) infinite;
+  }
+  @keyframes caretBlink { 50% { opacity: 0; } }
 
+  /* Between rounds: the crown word in gold, with its ×2 */
   .banner { text-align: center; }
-  .banner-main { font-size: 1.25rem; font-weight: 800; color: var(--gold); animation: stampIn 0.4s ease both; }
+  .banner-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 1.3rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--gold);
+    animation: stampIn 0.4s ease both;
+  }
   .banner-main.long { font-size: 0.95rem; }   /* a very long crown word must still fit a phone */
   .banner-sub { color: var(--text-dim); font-size: 0.9rem; font-weight: 700; margin-top: 2px; }
+  .x2 {
+    padding: 0 7px;
+    border-radius: 8px;
+    font-size: 0.8em;
+    background: linear-gradient(180deg, var(--gold-top), var(--gold-bot));
+    color: var(--gold-ink);
+    box-shadow: 0 2px 0 var(--gold-edge), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
 
   .below {
     position: relative;
@@ -628,7 +878,8 @@ var WORDSPAN_SEASON = (function () {
   }
   /* The 3-2-1 before every round: one huge digit a second, in the
      space under the letters where the meter and Enter button sit
-     (they are hidden while it counts, and nothing moves). */
+     (they are hidden while it counts, and nothing moves). A ring
+     bursts outward behind each digit. */
   #countdown {
     position: absolute;
     top: 0;
@@ -645,13 +896,13 @@ var WORDSPAN_SEASON = (function () {
   .count-num {
     font-size: 120px;
     line-height: 1;
-    font-weight: 800;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 6px 22px var(--start-glow-2));
+    filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.3)) drop-shadow(0 6px 22px var(--start-glow-2));
     animation: countPop 1s ease-out both;
   }
   @keyframes countPop {
@@ -660,7 +911,20 @@ var WORDSPAN_SEASON = (function () {
     72%  { transform: scale(1);   opacity: 1; }
     100% { transform: scale(0.6); opacity: 0; }
   }
-  /* Shared entrances: a stamp (crown word, tier badge) and a rise (recap rows) */
+  .count-ring {
+    position: absolute;
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    border: 3px solid var(--accent);
+    opacity: 0;
+    animation: countRing 1s ease-out both;
+  }
+  @keyframes countRing {
+    0%        { transform: scale(0.5); opacity: 0.8; }
+    60%, 100% { transform: scale(1.7); opacity: 0; }
+  }
+  /* Shared entrances: a stamp (crown word, medal) and a rise (recap rows) */
   @keyframes stampIn {
     0%   { opacity: 0; transform: scale(1.7); }
     60%  { opacity: 1; transform: scale(0.94); }
@@ -672,7 +936,8 @@ var WORDSPAN_SEASON = (function () {
   }
 
   .msg {
-    height: 18px;
+    height: 16px;
+    line-height: 16px;
     color: var(--red);
     font-size: 0.85rem;
     font-weight: 700;
@@ -685,26 +950,52 @@ var WORDSPAN_SEASON = (function () {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    padding-bottom: 4px;   /* the Enter button's edge */
   }
-  /* 4-word meter: fill all four for +3 seconds */
-  .pips { display: flex; align-items: center; gap: 6px; }
+  /* 4-word meter: fill all four for +3 seconds. Each pip is an empty
+     socket until a word drops a green gem into it; four turn gold. */
+  .pips { display: flex; align-items: center; gap: 7px; }
   .pips i {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     border-radius: 50%;
-    border: 2px solid var(--tile-border);
-    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    border: 1.5px solid var(--tile-border);
+    background: var(--well);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
   }
-  .pips i.on { background: var(--green); border-color: var(--green); transform: scale(1.1); }
-  .pips.full i { background: var(--gold); border-color: var(--gold); }
-  .pips-label { color: var(--text-dim); font-size: 0.8rem; font-weight: 700; margin-left: 2px; }
+  .pips i.on {
+    border-color: var(--ok-top);
+    background: radial-gradient(circle at 35% 30%, var(--ok-top), var(--ok-bot) 75%);
+    box-shadow: 0 0 10px var(--ok-glow), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    animation: pipPop 0.3s ease-out;
+  }
+  .pips.full i {
+    border-color: var(--gold-top);
+    background: radial-gradient(circle at 35% 30%, var(--gold-top), var(--gold-bot) 75%);
+    box-shadow: 0 0 10px var(--hint-glow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+  @keyframes pipPop {
+    0%   { transform: scale(0.4); }
+    60%  { transform: scale(1.35); }
+    100% { transform: scale(1); }
+  }
+  .pips-label { color: var(--text-dim); font-size: 0.85rem; font-weight: 600; margin-left: 1px; }
   .pips.full .pips-label { color: var(--gold); }
 
   #submit-btn {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #fff;
-    font-size: 1rem;
-    padding: 10px 28px;
+    font-size: 1.05rem;
+    padding: 9px 24px;
+  }
+
+  /* What the crown is, in words, for the whole round */
+  .crown-note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-dim);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
   }
 
   /* The last word scored: small green tiles, with the points for each
@@ -724,24 +1015,26 @@ var WORDSPAN_SEASON = (function () {
     width: 26px;
     height: 26px;
     flex: none;
-    border-radius: 6px;
+    border-radius: 7px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.8rem;
-    font-weight: 700;
-    background: var(--green);
+    font-size: 0.88rem;
+    font-weight: 600;
+    background: linear-gradient(180deg, var(--ok-top), var(--ok-bot));
     color: #fff;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 0 var(--ok-edge), inset 0 1px 0 rgba(255, 255, 255, 0.4);
     animation: flipIn 0.3s ease both;
   }
-  .last-row.tight .mini { width: 19px; height: 22px; font-size: 0.7rem; border-radius: 4px; }
+  .last-row.tight .mini { width: 19px; height: 22px; font-size: 0.75rem; border-radius: 5px; }
   .mini .pop {
     position: absolute;
     left: 50%;
     top: -6px;
     color: var(--gold);
-    font-size: 0.8rem;
-    font-weight: 800;
+    font-size: 0.85rem;
+    font-weight: 700;
     white-space: nowrap;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
     opacity: 0;
@@ -756,40 +1049,73 @@ var WORDSPAN_SEASON = (function () {
   .last-total {
     margin-left: 8px;
     color: var(--gold);
-    font-weight: 800;
-    font-size: 0.95rem;
+    font-weight: 700;
+    font-size: 1.05rem;
     animation: flipIn 0.3s ease both;
   }
 
   /* This round's words so far */
   .found { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
   .chip {
-    background: var(--surface-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--hairline);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
     color: var(--text);
     border-radius: 14px;
-    padding: 4px 10px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.3px;
+    padding: 3px 10px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.5px;
   }
-  .chip b { color: var(--gold); margin-left: 5px; }
+  .chip b { color: var(--gold); font-weight: 600; }
   /* The crown: this round's longest word so far. It leads the list in
      gold and shows its doubled points. */
-  .chip.crown {
-    background: color-mix(in srgb, var(--gold) 16%, transparent);
-    box-shadow: inset 0 0 0 1px var(--gold);
+  .chip.crown, .rchip.crown {
+    background: transparent;
+    background: color-mix(in srgb, var(--gold) 15%, transparent);
+    border: 1px solid var(--gold);
     color: var(--gold);
   }
-  .crown-note { color: var(--text-dim); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.3px; }
   .banner-note { color: var(--gold); font-size: 0.78rem; font-weight: 700; margin-top: 1px; }
   .last-crown {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     margin-left: 6px;
     color: var(--gold);
-    font-weight: 800;
+    font-weight: 700;
     font-size: 0.85rem;
     animation: stampIn 0.4s ease both;
   }
-  .recap-note { color: var(--text-dim); font-size: 0.72rem; font-weight: 700; text-align: center; margin-bottom: 2px; }
+  .recap-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: var(--text-dim);
+    font-size: 0.72rem;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  /* On a big screen there is no keyboard under the game, so it gets a
+     panel of its own to sit on instead of floating at the top of an
+     empty page. */
+  @media (min-width: 720px) and (min-height: 640px) {
+    #board {
+      max-width: 540px;
+      min-height: 440px;
+      margin-top: 3vh;
+      padding: 22px 28px 26px;
+      border-radius: 26px;
+      border: 1px solid var(--hairline);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+  }
 
   /* While a run is on: no page scrolling, nothing but the game */
   html.playing, html.playing body { overflow: hidden; }
@@ -809,13 +1135,25 @@ var WORDSPAN_SEASON = (function () {
     max-width: 480px;
     padding: 6px 0 16px;
   }
-  .done-score { font-size: 2.2rem; font-weight: 800; color: var(--gold); }
-  .done-score small { font-size: 0.9rem; color: var(--text-dim); font-weight: 700; margin-left: 6px; }
+  /* GOLD NUMBERS: points, wherever they are the headline, are set in
+     a gold that runs light to deep like the score badge. */
+  .done-score, .final-num, .recap-pts, .last-total, .banner-word {
+    background: linear-gradient(180deg, var(--gold-top) 20%, var(--gold-bot) 85%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .done-score {
+    font-size: 2.8rem;
+    line-height: 1.1;
+    font-weight: 700;
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.3)) drop-shadow(0 4px 16px var(--hint-glow));
+  }
+  .done-score small { font-size: 0.9rem; color: var(--text-dim); font-weight: 600; margin-left: 6px; }
   #show-results {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #fff;
-    font-size: 1rem;
+    font-size: 1.05rem;
     padding: 12px 30px;
+    margin-bottom: 4px;
   }
 
   /* Round-by-round recap: one card per round. Top line: the round's
@@ -823,9 +1161,15 @@ var WORDSPAN_SEASON = (function () {
      as chips (the crown word first, in gold), then the missed words
      as dashed "ghost" chips. Chips, not sentences, so it scans. */
   .recap { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
-  .recap-round { background: var(--surface-2); border-radius: 12px; padding: 10px 12px 12px; }
+  .recap-round {
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    padding: 10px 12px 12px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22), inset 0 1px 0 var(--hairline);
+  }
   .recap-head { display: flex; align-items: center; gap: 8px; }
-  .recap-pair { display: flex; gap: 3px; }
+  .recap-pair { display: flex; gap: 4px; padding-bottom: 2px; }
   .recap-pair span {
     width: 24px;
     height: 24px;
@@ -833,11 +1177,12 @@ var WORDSPAN_SEASON = (function () {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.8rem;
-    font-weight: 800;
-    background: var(--given-bg, var(--surface));
-    border: 2px solid var(--given-line, var(--accent));
-    color: var(--given-ink, var(--accent));
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: linear-gradient(180deg, var(--given-top), var(--given-bot));
+    border: 1.5px solid var(--given-line);
+    color: var(--given-ink);
+    box-shadow: 0 2px 0 var(--given-edge);
   }
   .recap-title {
     color: var(--text-dim);
@@ -846,41 +1191,37 @@ var WORDSPAN_SEASON = (function () {
     letter-spacing: 1.2px;
     text-transform: uppercase;
   }
-  .recap-pts { margin-left: auto; color: var(--gold); font-size: 1.15rem; font-weight: 800; white-space: nowrap; }
-  .recap-pts small { color: var(--text-dim); font-size: 0.7rem; font-weight: 700; margin-left: 3px; }
-  .recap-pts.zero { color: var(--text-dim); }
+  .recap-pts { margin-left: auto; font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
+  .recap-pts small { color: var(--text-dim); font-size: 0.7rem; font-weight: 600; margin-left: 3px; }
+  .recap-pts.zero { background: none; color: var(--text-dim); }
 
   .recap-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 9px; }
   .rchip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 9px;
+    padding: 4px 10px;
     border-radius: 13px;
-    background: var(--surface);
+    background: var(--well);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
     color: var(--text);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.4px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.5px;
     white-space: nowrap;
   }
-  .rchip b { color: var(--gold); font-weight: 800; }
-  /* The crown word: gold, outlined and tinted so the crown still shows */
-  .rchip.crown {
-    background: transparent;
-    background: color-mix(in srgb, var(--gold) 16%, transparent);
-    border: 1px solid var(--gold);
-    padding: 3px 8px;
-    color: var(--gold);
-  }
+  .rchip b { color: var(--gold); font-weight: 600; }
+  /* The crown word: gold, outlined and tinted (the colors are set with .chip.crown) */
+  .rchip.crown { padding: 3px 9px; box-shadow: none; }
   /* A word the player didn't find: outlined, not filled */
   .rchip.ghost {
     background: transparent;
+    box-shadow: none;
     border: 1px dashed var(--tile-border);
-    padding: 3px 8px;
+    padding: 3px 9px;
     color: var(--text-dim);
   }
-  .rchip.ghost b { color: var(--text-dim); font-weight: 700; }
+  .rchip.ghost b { color: var(--text-dim); font-weight: 500; }
   .recap-none { color: var(--text-dim); font-size: 0.8rem; }
   .recap-label {
     color: var(--text-dim);
@@ -900,12 +1241,15 @@ var WORDSPAN_SEASON = (function () {
     letter-spacing: 0.5px;
     text-align: center;
   }
+  #tagline-emoji .ico { color: var(--gold); }
   #footer-past-btn {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 7px;
     margin: 0 auto 8px;
     background: transparent;
     color: var(--accent);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     padding: 8px 14px;
   }
   #footer-past-btn[hidden] { display: none; }
@@ -944,7 +1288,9 @@ var WORDSPAN_SEASON = (function () {
     bottom: 90px;
     left: 50%;
     transform: translateX(-50%) translateY(20px);
-    background: var(--surface-2);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--hairline);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 var(--hairline);
     color: var(--text);
     padding: 10px 22px;
     border-radius: 24px;
@@ -958,7 +1304,7 @@ var WORDSPAN_SEASON = (function () {
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-  /* ---------- Intro screen (WordFlow's) ---------- */
+  /* ---------- Intro screen ---------- */
   /* While the intro is up it must be the ONLY thing that scrolls. On
      iOS Safari a position:fixed element is anchored to the LAYOUT
      viewport: scrolling the page drags the overlay up with it. Locking
@@ -979,7 +1325,7 @@ var WORDSPAN_SEASON = (function () {
        Safari toolbar. 100dvh tracks the viewport actually on screen. */
     height: 100vh;
     height: 100dvh;
-    background: var(--bg);       /* fully opaque: covers the game */
+    background: var(--grain), var(--atmo), var(--bg);   /* fully opaque: covers the game, with the same backdrop */
     display: flex;
     justify-content: center;
     overflow-y: auto;
@@ -999,6 +1345,16 @@ var WORDSPAN_SEASON = (function () {
     margin: auto;      /* centers when it fits, scrolls when it does not */
     text-align: center;
   }
+  /* The pieces of the card arrive one after another, top to bottom.
+     Opacity only: several of them have a movement of their own. */
+  #intro-card > * { animation: introIn 0.5s ease both; }
+  #intro-card > :nth-child(2) { animation-delay: 0.05s; }
+  #intro-card > :nth-child(n+3) { animation-delay: 0.1s; }
+  #intro-card > :nth-child(n+5) { animation-delay: 0.18s; }
+  #intro-card > :nth-child(n+7) { animation-delay: 0.26s; }
+  #intro-card > :nth-child(n+9) { animation-delay: 0.34s; }
+  @keyframes introIn { from { opacity: 0; } }
+
   .instructions {
     color: var(--text-dim);
     font-size: 0.95rem;
@@ -1011,24 +1367,86 @@ var WORDSPAN_SEASON = (function () {
   /* The tagline pops in full-brightness white, unlike the dim body text */
   .instructions strong {
     color: var(--text);
-    font-size: 1.06em;
-    letter-spacing: 0.5px;
+    font-size: 1.1em;
+    font-weight: 600;
+    letter-spacing: 1.2px;
   }
 
-  .intro-icon { width: 64px; height: 64px; border-radius: 14px; }
-  /* The Christmas logo is a transparent cutout (wider than tall), not
-     a rounded square: same height on screen, natural width. */
-  html[data-season="christmas"] .intro-icon { width: auto; border-radius: 0; }
+  /* THE MARK: the W and N of the app icon as two big solid tiles with
+     the three gold dots between them, floating a little. Built from
+     the theme's colors, so it follows the season. */
+  .mark {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-bottom: 6px;
+  }
+  /* (introIn is the card's entrance, see #intro-card > * above) */
+  #intro-card > .mark, #intro-card > .intro-icon {
+    animation: introIn 0.5s ease both, iconFloat 5s ease-in-out infinite;
+  }
+  .mark span {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    font-family: var(--display);
+    font-size: 46px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 55%),
+                linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 6px 0 var(--btn-edge), 0 16px 28px rgba(0, 0, 0, 0.45), 0 0 34px var(--start-glow),
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.5);
+  }
+  .mark i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--gold-top), var(--gold-bot));
+    box-shadow: 0 2px 0 var(--gold-edge), 0 0 10px var(--hint-glow);
+  }
+  @keyframes iconFloat {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-5px); }
+  }
+  /* At Christmas a drawing takes the mark's place: the same two tiles
+     capped with snow (a transparent cutout, so its shadow has to
+     follow the shapes, not the box around them). */
+  .intro-icon { display: none; }
+  html[data-season="christmas"] .mark { display: none; }
+  html[data-season="christmas"] .intro-icon {
+    display: block;
+    height: 76px;
+    filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+  }
+  #intro-card .logo { font-size: clamp(2.2rem, 10vw, 2.8rem); margin-top: -4px; }
 
   .intro-meta {
     color: var(--text-dim);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     margin-top: -8px;
+    padding: 4px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--hairline);
+    background: var(--well);
   }
 
-  /* ----- Mini demo: the two letters, then a word that fits them ----- */
-  .demo { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .demo-link { color: var(--tile-border); font-size: 0.6rem; line-height: 1; }
+  /* ----- Mini demo: the two letters, then a word that fits them,
+     set out on a small stage ----- */
+  .demo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 22px 17px;
+    border-radius: 18px;
+    background: var(--well);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4), 0 1px 0 var(--hairline);
+  }
+  .demo-link { color: var(--tile-border); font-size: 0.6rem; line-height: 1; margin-top: 2px; }
   .demo-row {
     display: flex;
     align-items: center;
@@ -1037,20 +1455,35 @@ var WORDSPAN_SEASON = (function () {
   }
   .demo .demo-row:nth-child(1) { animation-delay: 0.2s; }
   .demo .demo-row:nth-child(3) { animation-delay: 0.55s; }
-  .demo-dots { color: var(--tile-border); font-size: 0.9rem; letter-spacing: 3px; padding: 0 4px; }
+  .demo-dots { padding: 0 6px; }
   .demo-tile {
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 700;
-    font-size: 0.9rem;
+    font-weight: 600;
+    font-size: 1rem;
+    border: 1.5px solid var(--tile-line);
+    background: linear-gradient(180deg, var(--tile-top), var(--tile-bot));
+    color: var(--tile-ink);
+    text-shadow: var(--ink-shadow);
+    box-shadow: 0 2px 0 var(--tile-edge), inset 0 1px 0 var(--tile-shine);
   }
-  .demo-tile.g { background: var(--green); color: #fff; }
-  .demo-tile.b { background: var(--given-bg, var(--surface-2)); border: 2px solid var(--given-line, var(--accent)); color: var(--given-ink, var(--accent)); }
-  .demo-tile.t { background: var(--tile-bg, var(--tile-empty)); border: 2px solid var(--tile-line, var(--tile-border)); color: var(--tile-ink, var(--text)); }
+  .demo-tile.g {
+    background: linear-gradient(180deg, var(--ok-top), var(--ok-bot));
+    border-color: var(--ok-top);
+    color: #fff;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 0 var(--ok-edge), 0 0 12px var(--ok-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+  .demo-tile.b {
+    background: linear-gradient(180deg, var(--given-top), var(--given-bot));
+    border-color: var(--given-line);
+    color: var(--given-ink);
+    box-shadow: 0 2px 0 var(--given-edge), 0 0 12px var(--given-glow), inset 0 1px 0 var(--tile-shine);
+  }
 
   .avg-line {
     color: var(--gold);
@@ -1060,34 +1493,66 @@ var WORDSPAN_SEASON = (function () {
     min-height: 1.2em;   /* reserves the line so START doesn't jump */
   }
 
-  /* Soft breathing glow makes START feel pressable */
+  /* Soft breathing glow makes START feel pressable, and a band of
+     light crosses its face now and then. */
   @keyframes startPulse {
-    0%, 100% { box-shadow: 0 4px 16px var(--start-glow);   transform: scale(1); }
-    50%      { box-shadow: 0 6px 30px var(--start-glow-2); transform: scale(1.04); }
+    0%, 100% {
+      box-shadow: 0 5px 0 var(--btn-edge), 0 10px 18px var(--start-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow: 0 5px 0 var(--btn-edge), 0 12px 34px var(--start-glow-2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transform: scale(1.04);
+    }
   }
   #start-btn {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #fff;
-    font-size: 1.15rem;
-    padding: 14px 52px;
-    animation: startPulse 2.4s ease-in-out infinite;
+    --lift: 5px;
+    position: relative;
+    overflow: hidden;
+    font-size: 1.3rem;
+    letter-spacing: 1.5px;
+    padding: 15px 58px;
+    border-radius: 18px;
+    animation: introIn 0.5s ease both, startPulse 2.4s ease-in-out infinite;
   }
-  #start-btn:disabled { animation: none; }
+  #start-btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 45%;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    transform: translateX(-130%);
+    animation: sheen 3.6s ease-in-out 1s infinite;
+    pointer-events: none;
+  }
+  /* Shared by START, Share and the medal: a band of light crossing */
+  @keyframes sheen {
+    0%        { transform: translateX(-130%); }
+    35%, 100% { transform: translateX(330%); }
+  }
+  #start-btn:disabled, #start-btn:active { animation: none; }
+  #start-btn:disabled::after { display: none; }
   #intro-stats-btn, #intro-past-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     background: transparent;
     color: var(--text-dim);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     padding: 8px 12px;
-    margin-top: -4px;
+    margin-top: -2px;
   }
   #intro-past-btn { margin-top: -14px; }
 
-  /* ---------- Results modal (WordFlow's victory modal) ---------- */
+  /* ---------- Results modal ---------- */
   #modal-overlay {
     position: fixed;
     inset: 0;
     background: var(--overlay-dim);
-    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1098,46 +1563,162 @@ var WORDSPAN_SEASON = (function () {
   }
   #modal-overlay.visible { opacity: 1; pointer-events: auto; }
 
-  #victory-modal {
-    background: var(--surface);
-    border: 1px solid var(--surface-2);
-    border-radius: 20px;
-    padding: 28px 24px 22px;
-    width: min(94vw, 400px);
-    max-height: 92dvh;
+  /* PANELS (this modal, the stats card, the past-puzzles card): lit
+     along the top edge, a shade lighter at the top than the bottom. */
+  #victory-modal, #stats-card, #past-card {
+    position: relative;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface) 240px);
+    border: 1px solid var(--hairline);
+    border-radius: 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  #victory-modal {
+    /* No bottom padding: a pinned Share dock stops at the padding, which
+       would leave a strip under it where the recap shows through. The
+       space at the end of the modal is the ::after below instead. */
+    padding: 26px 24px 0;
+    width: min(94vw, 400px);
+    max-height: 92dvh;
     text-align: center;
     transform: translateY(30px) scale(0.95);
     transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   }
   #modal-overlay.visible #victory-modal { transform: translateY(0) scale(1); }
+  #victory-modal::after { content: ""; display: block; height: 22px; }
 
   #victory-modal h2 {
-    font-size: 1.8rem;
-    margin-bottom: 6px;
+    font-size: 2.1rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
     background: linear-gradient(90deg, var(--green), var(--accent));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.3));
   }
   #victory-modal p { color: var(--text-dim); margin-bottom: 8px; }
 
-  .win-stats { display: flex; justify-content: center; gap: 44px; }
+  /* THE MEDAL: the day's tier (Bronze, Silver, Gold, Diamond) as a
+     struck coin: a bright rim, a darker field with the emblem on it,
+     standing on an edge like the tiles. Everything is sized in em, so
+     the same piece is the big one on the results screen and the small
+     ones in the stats (.medal.sm). The t-* class gives the metal. */
+  .t-bronze  { --m-hi: #ffd9b8; --m-mid: #dc8f55; --m-lo: #a85e2a; --m-edge: #6b3813; --m-glow: rgba(220, 143, 85, 0.45); }
+  .t-silver  { --m-hi: #ffffff; --m-mid: #c7d0dd; --m-lo: #8a95a8; --m-edge: #566073; --m-glow: rgba(199, 208, 221, 0.4); }
+  .t-gold    { --m-hi: #fff4b8; --m-mid: #ffc93f; --m-lo: #d68f0e; --m-edge: #97600a; --m-glow: rgba(255, 201, 63, 0.5); }
+  .t-diamond { --m-hi: #f2fdff; --m-mid: #7fdcff; --m-lo: #3b8de4; --m-edge: #1f549a; --m-glow: rgba(127, 220, 255, 0.55); }
+  .medal {
+    position: relative;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1em;
+    height: 1em;
+    font-size: 78px;
+    border-radius: 50%;
+    overflow: hidden;
+    vertical-align: -0.22em;
+    background: radial-gradient(circle at 34% 26%, var(--m-hi), var(--m-mid) 55%, var(--m-lo));
+    box-shadow: 0 0.065em 0 var(--m-edge), 0 0.16em 0.4em var(--m-glow);
+  }
+  .medal::before {
+    content: "";
+    position: absolute;
+    inset: 0.09em;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 26%, var(--m-mid), var(--m-lo) 85%);
+    box-shadow: inset 0 0.03em 0.05em rgba(0, 0, 0, 0.35), 0 0.012em 0 rgba(255, 255, 255, 0.6);
+  }
+  .medal .ico {
+    position: relative;
+    width: 0.46em;
+    height: 0.46em;
+    color: var(--m-hi);
+    filter: drop-shadow(0 0.02em 0 var(--m-edge));
+  }
+  .medal::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 45%;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+    transform: translateX(-130%);
+    animation: sheen 3.6s ease-in-out 1.6s infinite;
+  }
+  .medal.sm { font-size: 17px; vertical-align: -0.1em; box-shadow: 0 0.09em 0 var(--m-edge); }
+  .medal.sm::after { display: none; }
+
+  /* The medal on the results screen, its tier named underneath, with
+     slow rays turning behind it. */
+  .tier {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0 14px;
+  }
+  .tier:empty { display: none; }
+  .tier::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    top: 39px;
+    width: 320px;
+    height: 320px;
+    margin: -160px 0 0 -160px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(var(--m-glow) 0 9deg, transparent 9deg 22.5deg);
+    -webkit-mask-image: radial-gradient(circle, #000 14%, transparent 66%);
+    mask-image: radial-gradient(circle, #000 14%, transparent 66%);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  #modal-overlay.visible .tier::before { animation: raysTurn 40s linear infinite, raysIn 0.8s ease 0.7s both; }
+  @keyframes raysTurn { to { transform: rotate(360deg); } }
+  @keyframes raysIn { from { opacity: 0; } }
+  .tier-name {
+    color: var(--m-mid);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  /* Points and streak, each in its own well */
+  .win-stats { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; }
+  .win-stat {
+    flex: 0 1 152px;
+    padding: 10px 6px 10px;
+    border-radius: 16px;
+    background: var(--well);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4), 0 1px 0 var(--hairline);
+  }
   .win-stat[hidden] { display: none; }
   .final-num {
-    font-size: 2.6rem;
-    font-weight: 800;
-    color: var(--gold);
-    margin: 10px 0 4px;
+    font-size: 2.8rem;
+    line-height: 1.05;
+    font-weight: 700;
+    margin-bottom: 2px;
   }
   .final-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     color: var(--text-dim);
-    font-size: 0.8rem;
+    font-size: 0.7rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 2px;
-    margin-bottom: 10px;
+    letter-spacing: 1.4px;
+    white-space: nowrap;
   }
   /* One-line comparison against today's global average. Green when
      the player beat it. Empty when the stats fetch failed. */
@@ -1150,7 +1731,7 @@ var WORDSPAN_SEASON = (function () {
   .vs-average.better { color: var(--green); }
   .vs-average:empty { display: none; }
 
-  /* Extra lines: tier, percentile, personal best. Each is empty (and
+  /* Extra lines: percentile, personal best. Each is empty (and
      collapsed) until it has something true to say. */
   .win-line {
     color: var(--text-dim);
@@ -1161,24 +1742,40 @@ var WORDSPAN_SEASON = (function () {
   .win-line:empty { display: none; }
   .win-line.gold { color: var(--gold); }
   #win-recap { margin: 4px 0 6px; }
-  /* The results arrive in order: points count up, the tier badge
-     stamps in, then the four rounds rise into place one by one. */
-  #modal-overlay.visible #win-tier { animation: stampIn 0.45s ease 0.7s both; }
+  /* The results arrive in order: points count up, the medal stamps
+     in, then the four rounds rise into place one by one. */
+  #modal-overlay.visible .tier .medal { animation: stampIn 0.45s ease 0.7s both; }
+  #modal-overlay.visible .tier-name { animation: riseIn 0.4s ease 0.95s both; }
   #modal-overlay.visible #win-recap .recap-round { animation: riseIn 0.4s ease both; }
 
   #share-btn {
-    background: var(--green);
-    color: #fff;
-    font-size: 1.05rem;
+    --face: linear-gradient(180deg, var(--ok-top), var(--ok-bot));
+    --edge: var(--ok-edge);
+    --glow: var(--ok-glow);
+    position: relative;
+    overflow: hidden;
+    font-size: 1.1rem;
     padding: 14px 36px;
     width: 100%;
+  }
+  #share-btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+    transform: translateX(-130%);
+    animation: sheen 4.2s ease-in-out 2.2s infinite;
+    pointer-events: none;
   }
   .share-dock {
     position: sticky;
     bottom: 0;
     z-index: 1;
     margin: 0 -24px;
-    padding: 10px 24px 12px;
+    padding: 10px 24px 16px;
     background: linear-gradient(to bottom, transparent, var(--surface) 10px);
   }
   /* While a name is being typed (or the phone keyboard is up) the
@@ -1188,9 +1785,11 @@ var WORDSPAN_SEASON = (function () {
   html.kb .share-dock { position: static; }
   #victory-modal:has(.name-form input:focus) .share-dock { position: static; }
   #open-stats-win, #past-btn {
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 1rem;
     padding: 12px 24px;
     width: 100%;
     margin-top: 10px;
@@ -1199,7 +1798,7 @@ var WORDSPAN_SEASON = (function () {
   #close-modal {
     background: transparent;
     color: var(--text-dim);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     margin-top: 12px;
     padding: 8px;
   }
@@ -1207,30 +1806,41 @@ var WORDSPAN_SEASON = (function () {
 
   .rank-box:empty { display: none; }
   .rank-box {
-    background: var(--surface-2);
-    border-radius: var(--radius);
+    background: var(--well);
+    border-radius: 16px;
     padding: 12px;
     margin-bottom: 16px;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4), 0 1px 0 var(--hairline);
   }
-  .rank-title { color: var(--gold); font-weight: 800; margin-bottom: 8px; }
-  .name-form { display: flex; gap: 8px; }
+  .rank-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    color: var(--gold);
+    font-size: 1.02rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .name-form { display: flex; gap: 8px; padding-bottom: 3px; }
   .name-form input {
     flex: 1;
     min-width: 0;
     font: inherit;
     font-size: 1rem;      /* 16px+ keeps iOS from zooming on focus */
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 2px solid var(--tile-border);
     background: var(--bg);
     color: var(--text);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
   }
   .name-form input:focus { outline: none; border-color: var(--accent); }
   .name-form button {
-    background: var(--accent);
-    color: #fff;
+    --lift: 3px;
     padding: 10px 16px;
-    font-size: 0.95rem;
+    font-size: 1rem;
+    border-radius: 12px;
   }
   /* Unnamed top-10 finisher: the box glows gold and a shine sweeps
      across the input so the name form isn't missed. */
@@ -1246,7 +1856,13 @@ var WORDSPAN_SEASON = (function () {
     background-repeat: no-repeat;
     animation: claimShine 2.6s ease-in-out infinite;
   }
-  .rank-box.claim .name-form button { background: var(--gold); color: #1a1d27; }
+  .rank-box.claim .name-form button {
+    --face: linear-gradient(180deg, var(--gold-top), var(--gold-bot));
+    --edge: var(--gold-edge);
+    --glow: var(--hint-glow);
+    color: var(--gold-ink);
+    text-shadow: none;
+  }
   .rank-box.claim:focus-within,
   .rank-box.claim:focus-within input { animation: none; }
   @keyframes claimGlow {
@@ -1266,7 +1882,7 @@ var WORDSPAN_SEASON = (function () {
   .link-btn {
     background: transparent;
     color: var(--accent);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     padding: 2px 4px;
     text-decoration: underline;
   }
@@ -1276,13 +1892,17 @@ var WORDSPAN_SEASON = (function () {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    background: transparent;
-    font-size: 1.35rem;
-    padding: 6px 8px;
-    line-height: 1;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    padding: 0;
   }
-  #stats-btn { right: 6px; }
-  #sound-btn { left: 6px; }
+  #stats-btn { right: 2px; }
+  #sound-btn { left: 2px; }
   #stats-btn:active, #sound-btn:active { transform: translateY(-50%) scale(0.92); }
 
   /* ---------- Stats & Top 10 screen (and the past puzzles list) ---------- */
@@ -1290,7 +1910,8 @@ var WORDSPAN_SEASON = (function () {
     position: fixed;
     inset: 0;
     background: var(--overlay-dim);
-    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1301,35 +1922,55 @@ var WORDSPAN_SEASON = (function () {
   }
   #stats-overlay.visible, #past-overlay.visible { opacity: 1; pointer-events: auto; }
   #stats-card, #past-card {
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--surface-2);
-    border-radius: 20px;
     padding: 20px 18px 18px;
     width: min(calc(100vw - 32px), 400px);
     max-height: 90dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    transform: translateY(16px) scale(0.97);
+    transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
   }
+  #stats-overlay.visible #stats-card, #past-overlay.visible #past-card { transform: none; }
   #stats-close, #past-close {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    background: transparent;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
     color: var(--text-dim);
-    font-size: 1.3rem;
-    padding: 4px 8px;
+    font-size: 1rem;
+    padding: 0;
   }
-  .tabs { display: flex; gap: 6px; margin: 0 36px 16px 0; }
+  /* The two tabs: one switch in a groove, the chosen side raised */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 44px 16px 0;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--well);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.4), 0 1px 0 var(--hairline);
+  }
   .tab {
     flex: 1;
-    background: var(--surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
     color: var(--text-dim);
-    padding: 9px 6px;
-    font-size: 0.9rem;
+    padding: 7px 6px;
+    border-radius: 10px;
+    font-size: 0.95rem;
   }
-  .tab.active { background: var(--accent); color: #fff; }
+  .tab.active {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
+                linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 0 var(--btn-edge), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
   .tab[hidden], .tab-panel[hidden] { display: none; }
 
   .stat-grid {
@@ -1337,15 +1978,22 @@ var WORDSPAN_SEASON = (function () {
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     text-align: center;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
-  .stat-num { font-size: 1.6rem; font-weight: 800; color: var(--text); line-height: 1.1; }
+  .stat-grid > div {
+    padding: 10px 2px 8px;
+    border-radius: 12px;
+    background: var(--well);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), 0 1px 0 var(--hairline);
+  }
+  .stat-num { font-size: 1.7rem; font-weight: 600; color: var(--text); line-height: 1.1; }
   .stat-label {
-    font-size: 0.66rem;
+    font-size: 0.62rem;
+    font-weight: 700;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.6px;
-    margin-top: 2px;
+    margin-top: 3px;
   }
   .stat-note { color: var(--text-dim); font-size: 0.85rem; text-align: center; margin: 4px 0; }
   .stat-note b { color: var(--text); }
@@ -1357,34 +2005,36 @@ var WORDSPAN_SEASON = (function () {
     letter-spacing: 1px;
     margin: 18px 0 2px;
   }
-  .section-sub { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 8px; }
+  .section-sub { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 8px; line-height: 1.9; }
+  .nowrap { white-space: nowrap; }
   .empty-note { color: var(--text-dim); font-size: 0.9rem; text-align: center; padding: 18px 8px; }
 
   /* Past puzzles list: one row per day, newest first */
-  .past-title { font-size: 1.2rem; margin: 2px 36px 4px 0; color: var(--text); }
-  .past-sub { color: var(--text-dim); font-size: 0.8rem; margin-bottom: 14px; }
+  .past-title { font-size: 1.3rem; font-weight: 600; margin: 2px 44px 4px 0; color: var(--text); }
+  .past-sub { color: var(--text-dim); font-size: 0.8rem; margin: 0 44px 14px 0; }
   .past-row {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 11px 12px;
     margin-bottom: 6px;
-    border-radius: 10px;
-    border: 2px solid transparent;
-    background: var(--surface-2);
+    border-radius: 12px;
+    border: 1px solid var(--hairline);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
     color: var(--text);
     text-decoration: none;
     font-size: 0.95rem;
   }
   .past-row:active { transform: scale(0.98); }
   .past-row.current { border-color: var(--accent); }
-  .past-num { font-weight: 800; min-width: 3.2em; }
+  .past-num { font-weight: 600; min-width: 3.2em; }
   .past-date { flex: 1; color: var(--text-dim); }
   .past-res { font-weight: 700; color: var(--green); white-space: nowrap; }
   .past-res.todo { color: var(--text-dim); font-weight: 600; }
 
   /* Tier distribution: one column per tier */
-  .dist { display: flex; align-items: flex-end; gap: 2px; height: 104px; }
+  .dist { display: flex; align-items: flex-end; gap: 4px; height: 104px; }
   .dist-col {
     flex: 1;
     display: flex;
@@ -1397,12 +2047,17 @@ var WORDSPAN_SEASON = (function () {
   .dist-bar {
     width: 100%;
     max-width: 44px;
-    background: var(--tile-border);
-    border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, var(--tile-focus), var(--tile-border));
+    border-radius: 6px 6px 0 0;
+    box-shadow: inset 0 1px 0 var(--hairline);
   }
-  .dist-col.today .dist-bar { background: var(--accent); }
+  .dist-col.today .dist-bar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 40%),
+                linear-gradient(180deg, var(--accent), var(--accent-2));
+    box-shadow: 0 0 14px var(--start-glow);
+  }
   .dist-col.today .dist-count { color: var(--text); font-weight: 700; }
-  .dist-labels { display: flex; gap: 2px; border-top: 1px solid var(--tile-border); padding-top: 3px; }
+  .dist-labels { display: flex; gap: 4px; border-top: 1px solid var(--tile-border); padding-top: 6px; }
   .dist-labels span { flex: 1; text-align: center; font-size: 0.7rem; color: var(--text-dim); }
 
   /* Recent-form line chart */
@@ -1423,6 +2078,7 @@ var WORDSPAN_SEASON = (function () {
     top: -6px;
     transform: translate(-50%, -100%);
     background: var(--surface-2);
+    border: 1px solid var(--hairline);
     color: var(--text);
     font-size: 0.75rem;
     padding: 5px 8px;
@@ -1433,17 +2089,33 @@ var WORDSPAN_SEASON = (function () {
   }
   .trend-tip[hidden] { display: none; }
 
-  /* Today's top 10 */
+  /* Today's top 10. The first three places wear gold, silver and bronze. */
   .board { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-  .board td { padding: 8px 4px; border-bottom: 1px solid var(--surface-2); }
-  .board td.rk { width: 2.2em; color: var(--text-dim); font-weight: 700; text-align: center; }
+  .board td { padding: 7px 4px; border-bottom: 1px solid var(--hairline); }
+  .board td.rk { width: 2.6em; text-align: center; }
+  .board td.rk b {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75em;
+    height: 1.75em;
+    border-radius: 50%;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .board td.rk b[class] {
+    background: linear-gradient(180deg, var(--m-hi), var(--m-mid) 60%, var(--m-lo));
+    box-shadow: 0 2px 0 var(--m-edge);
+    color: var(--m-edge);
+  }
   .board td.nm { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
   .board td.nm.anon { color: var(--text-dim); font-weight: 400; font-style: italic; }
-  .board td.sc { text-align: right; white-space: nowrap; color: var(--gold); font-weight: 700; }
+  .board td.sc { text-align: right; white-space: nowrap; color: var(--gold); font-weight: 600; font-size: 1.05rem; }
   .board td.tm { text-align: right; white-space: nowrap; color: var(--text-dim); width: 3.6em; }
-  .board tr.me td { background: var(--surface-2); }
-  .board tr.me td:first-child { border-radius: 8px 0 0 8px; }
-  .board tr.me td:last-child { border-radius: 0 8px 8px 0; }
+  .board td .ico { width: 0.9em; height: 0.9em; vertical-align: -0.08em; }
+  .board tr.me td { background: var(--well); }
+  .board tr.me td:first-child { border-radius: 10px 0 0 10px; box-shadow: inset 3px 0 0 var(--given-line); }
+  .board tr.me td:last-child { border-radius: 0 10px 10px 0; }
   .board-foot { color: var(--text-dim); font-size: 0.8rem; text-align: center; margin-top: 12px; }
   .board-me { text-align: center; color: var(--text); font-weight: 600; margin-top: 12px; }
 
@@ -1477,8 +2149,6 @@ var WORDSPAN_SEASON = (function () {
     color: #fff;
     text-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
   }
-  /* Confetti (results screen, outside the seasons) reuses the leaf motion */
-  .leaf.confetti span { width: 8px; height: 14px; border-radius: 2px; background: var(--c); }
   .leaf.snow .dot {
     width: var(--size);
     height: var(--size);
@@ -1486,28 +2156,72 @@ var WORDSPAN_SEASON = (function () {
     background: #fff;
     box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
   }
+
+  /* ---------- Effects layer ----------
+     One canvas over the whole screen for everything that flies: the
+     gold sparks that carry a word's points up to the score, the burst
+     when the clock gains 3 seconds, and the confetti on the results
+     screen. Drawn by the script (see EFFECTS); it never catches taps. */
+  #fx {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 160;
+    pointer-events: none;
+  }
+
   /* Everything set in the display typeface */
   .logo, .tile, .demo-tile, .recap-pair span, #timer, #score, .count-num,
   .banner-main, #victory-modal h2, .final-num, .stat-num, .recap-pts,
-  #start-btn { font-family: var(--display); }
+  .done-score, .mini, .chip, .rchip, .last-total, .last-crown, .pips-label,
+  .tier-name, .rank-title, .past-title, .past-num, .board td.rk, .board td.sc,
+  .instructions strong, button { font-family: var(--display); }
 
   @media (prefers-reduced-motion: reduce) {
-    .leaf { display: none; }
+    .leaf, #fx, .count-ring { display: none; }
     .time-bar.bonus::after { animation: none; display: none; }
     .time-bar.bonus #time-fill { transition: transform 0.1s linear; }
     #timer.bonus { animation: none; }
-    #timer.low, .count-num, .banner-main, .typed-row .tile.new,
-    #modal-overlay.visible #win-tier,
+    #timer.low, .count-num, .banner-main, .typed-row .tile.new, .typed-row.shake .tile,
+    .pips i.on, .type-hint::before, #intro-card > *, #intro-card > .mark, #intro-card > .intro-icon,
+    #modal-overlay.visible .tier::before, .medal::after,
+    #start-btn::after, #share-btn::after,
+    #modal-overlay.visible .tier .medal, #modal-overlay.visible .tier-name,
     #modal-overlay.visible #win-recap .recap-round { animation: none; }
+    html.low-time #vignette { animation: none; opacity: 0.7; }
   }
 </style>
 </head>
 <body>
 
+  <!-- ICONS: every drawn icon in the game, defined once here and placed
+       with <svg class="ico"><use href="#i-name"/></svg> (in the script:
+       icon("name")). Each takes the color of the text around it. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.5l-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M3.5 7.5l4.3 3.8L12 4.5l4.2 6.8 4.3-3.8-1.6 9H5.1z"/><rect x="5" y="18.4" width="14" height="2.2" rx="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="13.6" r="7.2"/><path d="M12 9.8v3.9M9.5 2.9h5"/></g></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="12" width="4.6" height="8.5" rx="1.6"/><rect x="9.7" y="4" width="4.6" height="16.5" rx="1.6"/><rect x="15.9" y="8.5" width="4.6" height="12" rx="1.6"/></g></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 9.6h3.2l4.3-3.8v12.4l-4.3-3.8H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15 9.2a4 4 0 010 5.6M17.8 6.4a8 8 0 010 11.2"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 9.6h3.2l4.3-3.8v12.4l-4.3-3.8H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3.5h10v6a5 5 0 01-10 0zM11 14h2v3.5h-2z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M7 5.5H4.6c0 2.6 1.2 4.2 3 4.6M17 5.5h2.4c0 2.6-1.2 4.2-3 4.6"/><rect x="7.5" y="17.2" width="9" height="3.2" rx="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path fill="currentColor" d="M12.6 2.6c.4 3.3 5 5.2 5 10.4a5.6 5.6 0 01-11.2 0c0-2.2 1-3.8 2.2-5 .2 1.5.9 2.5 1.9 3-.4-3.2.3-6.2 2.1-8.4z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V3.8M8.2 7.4L12 3.6l3.8 3.8"/><path d="M6.5 11.5v7.2a1.8 1.8 0 001.8 1.8h7.4a1.8 1.8 0 001.8-1.8v-7.2"/></g></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 12a7.8 7.8 0 102.4-5.6L4 9"/><path d="M4 4.6V9h4.4M12 8v4.3l2.8 1.7"/></g></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.8 12a7.8 7.8 0 11-2.4-5.6L20 9"/><path d="M20 4.6V9h-4.4"/></g></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M8 5.5v13l10.5-6.5z"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M19 5.5v6.2a3 3 0 01-3 3H5.5M9.5 10.5l-4.2 4.2 4.2 4.2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M7.5 4.5h9l4 5L12 20 3.5 9.5z"/><path fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" d="M3.5 9.5h17M9.2 9.5L12 20l2.8-10.5M7.5 4.5l1.7 5 2.8-5 2.8 5 1.7-5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.8 5.5 4 8.7 9.5 9.5-5.5.8-8.7 4-9.5 9.5-.8-5.5-4-8.7-9.5-9.5 5.5-.8 8.7-4 9.5-9.5z"/></symbol>
+  </svg>
+
   <header>
-    <button id="sound-btn" aria-label="Sound on" aria-pressed="true">🔊</button>
+    <button id="sound-btn" aria-label="Sound on" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-sound"/></svg></button>
     <h1 class="logo" data-text="WordSpan">WordSpan</h1>
-    <button id="stats-btn" aria-label="Your stats and today's top 10">📊</button>
+    <button id="stats-btn" aria-label="Your stats and today's top 10"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg></button>
   </header>
 
   <div class="puzzle-meta" id="puzzle-meta"><!-- "Puzzle #N · date" injected by JS --></div>
@@ -1518,13 +2232,13 @@ var WORDSPAN_SEASON = (function () {
     <div class="round-label" id="round-label">Round 1 of 4</div>
 
     <div class="pair-row">
-      <div id="timer" aria-live="off"><span>⏱</span><span id="timer-num">20</span></div>
+      <div id="timer" aria-live="off"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg><span id="timer-num">20</span></div>
       <div class="pair" id="pair" aria-live="polite">
         <span class="pair-slot"><span class="tile given" id="pair-start"></span><span class="pair-cap">Starts with</span></span>
-        <span class="pair-dots" aria-hidden="true">•••</span>
+        <span class="pair-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="pair-slot"><span class="tile given" id="pair-end"></span><span class="pair-cap">Ends with</span></span>
       </div>
-      <div id="score" aria-label="Points"><span>⭐</span><span id="score-num">0</span></div>
+      <div id="score" aria-label="Points"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><span id="score-num">0</span></div>
     </div>
 
     <div class="time-bar" aria-hidden="true"><div id="time-fill"></div></div>
@@ -1545,11 +2259,11 @@ var WORDSPAN_SEASON = (function () {
         <div class="pips" id="pips" aria-label="4 words adds 3 seconds">
           <i></i><i></i><i></i><i></i><span class="pips-label">+3s</span>
         </div>
-        <button id="submit-btn" type="button" tabindex="-1">Enter ↵</button>
+        <button id="submit-btn" type="button" tabindex="-1">Enter<svg class="ico" aria-hidden="true"><use href="#i-enter"/></svg></button>
       </div>
 
       <!-- What the crown is, in words, for the whole round -->
-      <div class="crown-note">👑 Longest word scores double</div>
+      <div class="crown-note"><svg class="ico gold" aria-hidden="true"><use href="#i-crown"/></svg>Longest word scores double</div>
 
       <div class="last-row" id="last-row" aria-hidden="true"></div>
       <div class="found" id="found"></div>
@@ -1560,13 +2274,13 @@ var WORDSPAN_SEASON = (function () {
   <section id="done-panel" hidden>
     <div class="done-score"><span id="done-points">0</span><small>pts</small></div>
     <div class="recap" id="done-recap"></div>
-    <button id="show-results">🎉 Show results</button>
+    <button id="show-results"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Show results</button>
   </section>
 
   <footer id="tagline">
     <!-- Unhidden by JS once today's puzzle is finished (see §2b) -->
-    <button id="footer-past-btn" hidden>⏪ Play past puzzles</button>
-    A new puzzle every day <span id="tagline-emoji">✨</span>
+    <button id="footer-past-btn" hidden><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Play past puzzles</button>
+    A new puzzle every day <span id="tagline-emoji"><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
   </footer>
 
   <!-- Invisible input: gives us keyboard events on mobile & desktop alike.
@@ -1580,11 +2294,18 @@ var WORDSPAN_SEASON = (function () {
   <!-- Transient toast messages -->
   <div id="toast"></div>
 
+  <!-- Full-screen layers that never catch a tap: the red glow at the
+       edges in a round's last seconds, and the canvas that sparks and
+       confetti are drawn on (see EFFECTS in the script). -->
+  <div id="vignette" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
   <!-- INTRO SCREEN — shown before play begins so the instructions can
        be read calmly; the clock only starts once START is pressed. -->
   <div id="intro-overlay">
     <div id="intro-card">
-      <img src="apple-touch-icon.png" alt="" class="intro-icon">
+      <div class="mark" aria-hidden="true"><span>W</span><i></i><i></i><i></i><span>N</span></div>
+      <img alt="" class="intro-icon"><!-- Christmas only: its picture is set by JS -->
       <h1 class="logo" data-text="WordSpan">WordSpan</h1>
       <div class="intro-meta" id="intro-meta"><!-- "Puzzle #N · date" via JS --></div>
       <p class="instructions">
@@ -1595,7 +2316,7 @@ var WORDSPAN_SEASON = (function () {
       <!-- Mini demo: the two letters, then a word that fits them -->
       <div class="demo" aria-hidden="true">
         <div class="demo-row">
-          <span class="demo-tile b">C</span><span class="demo-dots">•••</span><span class="demo-tile b">T</span>
+          <span class="demo-tile b">C</span><span class="demo-dots"><i></i><i></i><i></i></span><span class="demo-tile b">T</span>
         </div>
         <div class="demo-link">▼</div>
         <div class="demo-row">
@@ -1611,8 +2332,8 @@ var WORDSPAN_SEASON = (function () {
            database; stays empty (and invisible) if unreachable -->
       <div id="avg-line" class="avg-line"></div>
       <button id="start-btn" disabled>Loading…</button>
-      <button id="intro-stats-btn">📊 Your stats · 🏆 Today's top 10</button>
-      <button id="intro-past-btn">⏪ Play past puzzles</button>
+      <button id="intro-stats-btn"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>Your stats<span aria-hidden="true">·</span><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Today's top 10</button>
+      <button id="intro-past-btn"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Play past puzzles</button>
       <a class="sister-link" href="https://dailywordflow.com">From the makers of <b>WordFlow</b> ›</a>
     </div>
   </div>
@@ -1620,23 +2341,24 @@ var WORDSPAN_SEASON = (function () {
   <!-- RESULTS MODAL -->
   <div id="modal-overlay">
     <div id="victory-modal" role="dialog" aria-modal="true">
-      <h2>🎉 Time's Up!</h2>
+      <h2>Time's Up!</h2>
       <p id="win-sub">You finished today's WordSpan.</p>
+      <!-- The day's tier as a medal (filled in by JS; empty below Bronze) -->
+      <div class="tier" id="win-tier"></div>
       <!-- Points and (for today's puzzle) the day streak, side by side.
            The streak is the come-back-tomorrow hook, so it is always
            shown, even at 1. Past puzzles hide it: they don't count. -->
       <div class="win-stats">
         <div class="win-stat">
           <div class="final-num" id="final-points">0</div>
-          <div class="final-label">Points ⭐</div>
+          <div class="final-label">Points<svg class="ico gold" aria-hidden="true"><use href="#i-star"/></svg></div>
         </div>
         <div class="win-stat" id="win-streak-stat" hidden>
           <div class="final-num" id="final-streak">0</div>
-          <div class="final-label">Day streak 🔥</div>
+          <div class="final-label">Day streak<svg class="ico flame" aria-hidden="true"><use href="#i-flame"/></svg></div>
         </div>
       </div>
       <!-- Each line stays empty (and hidden) until it has data -->
-      <div class="win-line gold" id="win-tier"></div>
       <div class="vs-average" id="vs-average"></div>
       <div class="win-line" id="win-percentile"></div>
       <div class="win-line gold" id="win-best"></div>
@@ -1644,9 +2366,9 @@ var WORDSPAN_SEASON = (function () {
       <div class="recap" id="win-recap"></div>
       <!-- Stays pinned to the bottom of the modal while the recap
            scrolls, so Share is always one tap away on a phone -->
-      <div class="share-dock"><button id="share-btn">📤 Share Result</button></div>
-      <button id="open-stats-win">📊 Stats &amp; Top 10</button>
-      <button id="past-btn">⏪ Play past puzzles</button>
+      <div class="share-dock"><button id="share-btn"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Share Result</button></div>
+      <button id="open-stats-win"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>Stats &amp; Top 10</button>
+      <button id="past-btn"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Play past puzzles</button>
       <button id="close-modal">Close</button>
       <a class="sister-link" href="https://dailywordflow.com">Now try today's <b>WordFlow</b> ›</a>
     </div>
@@ -1655,7 +2377,7 @@ var WORDSPAN_SEASON = (function () {
   <!-- PAST PUZZLES: listed by JS. Only once today's puzzle is finished (see §2b). -->
   <div id="past-overlay">
     <div id="past-card" role="dialog" aria-modal="true" aria-label="Past puzzles">
-      <button id="past-close" aria-label="Close">✕</button>
+      <button id="past-close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
       <h2 class="past-title">Past puzzles</h2>
       <div class="past-sub">Just for fun. These don't change your stats, streak, or the Top 10.</div>
       <div id="past-list"></div>
@@ -1665,10 +2387,10 @@ var WORDSPAN_SEASON = (function () {
   <!-- STATS & TOP 10 -->
   <div id="stats-overlay">
     <div id="stats-card" role="dialog" aria-modal="true" aria-label="Stats and leaderboard">
-      <button id="stats-close" aria-label="Close">✕</button>
+      <button id="stats-close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
       <div class="tabs" role="tablist">
-        <button class="tab active" role="tab" data-tab="mine" aria-selected="true">📊 Your stats</button>
-        <button class="tab" role="tab" data-tab="board" aria-selected="false">🏆 Top 10</button>
+        <button class="tab active" role="tab" data-tab="mine" aria-selected="true"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>Your stats</button>
+        <button class="tab" role="tab" data-tab="board" aria-selected="false"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Top 10</button>
       </div>
       <div class="tab-panel" id="panel-mine" role="tabpanel"></div>
       <div class="tab-panel" id="panel-board" role="tabpanel" hidden></div>
@@ -1778,8 +2500,9 @@ const LOW_MS = 3000;        // final seconds: the timer pulses and ticks
 const MIN_LEN = 4;          // must match tools/build_words.py
 const MAX_LEN = 16;
 
-/* Daily tiers: fixed point thresholds, best first. */
-const TIERS = [[200, "💎", "Diamond"], [130, "🥇", "Gold"], [80, "🥈", "Silver"], [40, "🥉", "Bronze"]];
+/* Daily tiers: fixed point thresholds, best first. The lowercase
+   word is the medal's metal (the t-* classes in the CSS). */
+const TIERS = [[200, "diamond", "Diamond"], [130, "gold", "Gold"], [80, "silver", "Silver"], [40, "bronze", "Bronze"]];
 
 /* The game's live address, and its sister game's. */
 const GAME_URL = "https://dailywordspan.com";
@@ -2004,7 +2727,7 @@ const tierOf = points => TIERS.find(t => points >= t[0]) || null;
    6. SOUND (Web Audio, no files)
    --------------------------------------------------------------
    Every sound is a short synthesized tone. The context is created
-   on the first tap (browsers require a gesture). The 🔊 button in
+   on the first tap (browsers require a gesture). The speaker button in
    the header mutes everything; the choice is remembered.
 
    Every tone passes through one gentle low-pass filter (see
@@ -2077,7 +2800,8 @@ function buzz(pattern) {
 
 const soundBtn = document.getElementById("sound-btn");
 function renderSoundBtn() {
-  soundBtn.textContent = soundOn ? "🔊" : "🔇";
+  soundBtn.textContent = "";
+  soundBtn.append(icon(soundOn ? "sound" : "mute"));
   soundBtn.setAttribute("aria-label", soundOn ? "Sound on" : "Sound off");
   soundBtn.setAttribute("aria-pressed", soundOn);
 }
@@ -2134,6 +2858,184 @@ function el(tag, cls, text) {
   if (text !== undefined && text !== null) e.textContent = text;
   return e;
 }
+
+/** A drawn icon from the set at the top of <body>: icon("crown"). */
+function icon(name, cls) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "ico" + (cls ? " " + cls : ""));
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(NS, "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+
+/** A tier's medal: medal(TIERS[0]) is Diamond. `small` is the size
+    that sits in a line of text. */
+function medal(tier, small) {
+  const m = el("span", `medal t-${tier[1]}` + (small ? " sm" : ""));
+  m.setAttribute("role", "img");
+  m.setAttribute("aria-label", tier[2]);
+  m.append(icon(tier[1] === "diamond" ? "gem" : "star"));
+  return m;
+}
+
+/* ==============================================================
+   7b. EFFECTS (the #fx canvas)
+   --------------------------------------------------------------
+   Three kinds of particle, all drawn on one canvas that covers the
+   screen:
+     spark     a dot of light thrown outward, which falls and fades
+     orb       a dot of light that flies along a curve to a target
+               (a word's points on their way up to the score)
+     confetti  a paper rectangle that is shot up, then tumbles down
+   The loop runs only while something is alive, so an idle game
+   costs nothing. With "reduce motion" on, nothing is ever added.
+   Colors are read from the theme, by custom-property name.
+   ============================================================== */
+const fx = (() => {
+  const canvas = $("fx");
+  const ctx = canvas.getContext("2d");
+  let parts = [], running = false, last = 0, scale = 1;
+
+  function resize() {
+    scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(window.innerWidth * scale);
+    canvas.height = Math.round(window.innerHeight * scale);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const TURN = Math.PI * 2;
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const themeColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const center = node => {
+    const b = node.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  };
+
+  function add(p) {
+    p.age = 0;
+    parts.push(p);
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+  }
+
+  /** A dot of light: a bright core inside a faint halo. */
+  function dot(x, y, r, color, alpha) {
+    if (r <= 0 || alpha <= 0) return;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha * 0.22;
+    ctx.beginPath(); ctx.arc(x, y, r * 2.8, 0, TURN); ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TURN); ctx.fill();
+  }
+
+  /* How each kind moves and is drawn. k runs 0 to 1 over its life. */
+  const draw = {
+    spark(p, dt, k) {
+      p.vy += p.g * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      dot(p.x, p.y, p.r * (1 - k * 0.6), p.color, 1 - k);
+    },
+    orb(p, dt, k) {
+      // The orb and four fainter copies just behind it, as a tail.
+      for (let j = 4; j >= 0; j--) {
+        const t = Math.max(0, k - j * 0.045);
+        const e = t * t * (3 - 2 * t), u = 1 - e;   // eases out of the tile and into the score
+        dot(u * u * p.x0 + 2 * u * e * p.cx + e * e * p.x1,
+            u * u * p.y0 + 2 * u * e * p.cy + e * e * p.y1,
+            p.r * (1 - j * 0.17), p.color, 1 - j * 0.21);
+      }
+    },
+    confetti(p, dt, k) {
+      p.vy += p.g * dt;
+      p.vx *= 1 - 2.2 * dt;      // the air slows it, so it floats down
+      p.vy *= 1 - 2.2 * dt;
+      p.x += (p.vx + Math.sin(p.age * p.wob + p.ph) * 45) * dt;
+      p.y += p.vy * dt;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+      ctx.fillStyle = p.color;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot + p.spin * p.age);
+      ctx.scale(1, Math.cos(p.age * p.flip + p.ph));   // tumbling: the paper turns edge-on and back
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+  };
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    parts = parts.filter(p => {
+      if (p.wait > 0) { p.wait -= dt; return true; }
+      p.age += dt;
+      if (p.age >= p.life) { if (p.done) p.done(); return false; }
+      draw[p.kind](p, dt, p.age / p.life);
+      return true;
+    });
+    if (parts.length) requestAnimationFrame(frame);
+    else { running = false; ctx.clearRect(0, 0, window.innerWidth, window.innerHeight); }
+  }
+
+  function sparks(at, color, count, power) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, TURN), v = rand(0.35, 1) * power;
+      add({ kind: "spark", x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.3,
+            g: 380, r: rand(1.3, 2.8), color, life: rand(0.4, 0.75), wait: 0 });
+    }
+  }
+
+  return {
+    /** A burst of sparks from the middle of a node. */
+    burst(node, colorName, count = 14, power = 150) {
+      if (reduceMotion || !node.isConnected) return;
+      sparks(center(node), themeColor(colorName), count, power);
+    },
+
+    /** A scored word's points: one gold orb per letter tile, each
+        flying to `target` a moment after the one before. `onFirst`
+        runs as the first lands. Returns false if nothing was launched
+        (reduce motion, or no tiles), so the caller can carry on
+        without it. */
+    points(tiles, target, onFirst) {
+      if (reduceMotion || !tiles.length) return false;
+      const color = themeColor("--gold"), to = center(target);
+      tiles.forEach((tile, i) => {
+        const from = center(tile);
+        add({ kind: "orb", x0: from.x, y0: from.y, x1: to.x, y1: to.y,
+              cx: from.x + rand(-50, 50), cy: to.y + (from.y - to.y) * rand(0.25, 0.55),
+              r: 2.4 + Math.min(letterPoints(i), 5) * 0.45, color, life: 0.48,
+              wait: 0.1 + i * LETTER_STEP,
+              done() { if (i === 0) onFirst(); sparks(to, color, 4, 90); } });
+      });
+      return true;
+    },
+
+    /** Results screen: two cannons of confetti, from the bottom corners. */
+    confetti(count = 130) {
+      if (reduceMotion) return;
+      const W = window.innerWidth, H = window.innerHeight;
+      const colors = ["--accent", "--accent-2", "--green", "--gold", "--red"].map(themeColor);
+      for (let i = 0; i < count; i++) {
+        const left = i % 2 === 0;
+        const a = (left ? rand(-82, -48) : rand(-132, -98)) * Math.PI / 180;   // up and inward
+        const v = rand(0.4, 1) * Math.min(2600, H * 2.9);
+        add({ kind: "confetti", x: left ? -10 : W + 10, y: H * 0.78,
+              vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 700,
+              w: rand(6, 10), h: rand(9, 15), rot: rand(0, TURN), spin: rand(-6, 6),
+              flip: rand(5, 11), wob: rand(2, 5), ph: rand(0, TURN),
+              color: colors[i % colors.length], life: rand(2.8, 4.4), wait: rand(0, 0.3) });
+      }
+    }
+  };
+})();
 
 let typed = "";            // the word being typed, uppercase
 let shownPair = "";        // the pair currently on the two big tiles
@@ -2194,8 +3096,8 @@ function renderFound() {
   const words = state.rounds[state.run.round].words;
   const crown = crownOf(words);
   if (crown) {   // the crown word leads, in gold, with its doubled points
-    const chip = el("span", "chip crown", `👑 ${crown.toUpperCase()}`);
-    chip.append(el("b", null, 2 * wordPoints(crown.length)));
+    const chip = el("span", "chip crown");
+    chip.append(icon("crown"), crown.toUpperCase(), el("b", null, 2 * wordPoints(crown.length)));
     foundEl.append(chip);
   }
   words.slice().reverse().forEach(w => {
@@ -2208,7 +3110,8 @@ function renderFound() {
 
 /** The word just scored: green tiles flip in left to right while the
     points for each letter (+1 +1 +1 +1 +2 +3 ...) pop off them. If the
-    word has just become the round's crown, "👑 ×2" stamps in after. */
+    word has just become the round's crown, a crown and "×2" stamp in
+    after. */
 function showLastWord(word, isCrown) {
   lastRow.textContent = "";
   lastRow.classList.toggle("tight", word.length > 10);
@@ -2225,7 +3128,8 @@ function showLastWord(word, isCrown) {
   total.style.animationDelay = `${word.length * LETTER_STEP}s`;
   tail.append(total);
   if (isCrown) {
-    const tag = el("span", "last-crown", "👑 ×2");
+    const tag = el("span", "last-crown");
+    tag.append(icon("crown"), "×2");
     tag.style.animationDelay = `${word.length * LETTER_STEP + 0.15}s`;
     tail.append(tag);
   }
@@ -2260,6 +3164,7 @@ function renderClock() {
   $("timer-num").textContent = bonus ? "+3s!" : secs;
   timerEl.classList.toggle("bonus", bonus);
   timerEl.classList.toggle("low", low && !bonus);
+  document.documentElement.classList.toggle("low-time", low && !bonus);   // see #vignette
   timeFill.classList.toggle("bonus", bonus);
   timeFill.parentNode.classList.toggle("bonus", bonus);
   timeFill.classList.toggle("low", low && !bonus);
@@ -2278,7 +3183,7 @@ function renderCountdown() {
   if (n === lastCount) return;
   lastCount = n;
   countEl.textContent = "";
-  countEl.append(el("span", "count-num", n));   // a fresh element restarts the animation
+  countEl.append(el("span", "count-ring"), el("span", "count-num", n));   // fresh elements restart the animations
   sfx.count();
 }
 
@@ -2311,13 +3216,18 @@ function enterPhase(live) {
       bannerEl.append(el("div", "banner-main", "Get ready…"));
     } else {
       const crown = crownOf(state.rounds[r.round].words);
-      bannerEl.append(el("div", "banner-main" + (crown && crown.length > 10 ? " long" : ""),
-        crown ? `👑 ${crown.toUpperCase()} ×2` : "No words that round"));
+      const main = el("div", "banner-main" + (crown && crown.length > 10 ? " long" : ""));
+      if (crown) main.append(icon("crown"), el("span", "banner-word", crown.toUpperCase()), el("span", "x2", "×2"));
+      else main.textContent = "No words that round";
+      bannerEl.append(main);
       if (crown) {   // say what the crown did, with the numbers
         const pts = wordPoints(crown.length);
         bannerEl.append(el("div", "banner-note", `Longest word scores double: ${pts} → ${2 * pts} pts`));
       }
-      if (live) { sfx.buzzer(); if (crown) sfx.crown(); }
+      if (live) {
+        sfx.buzzer();
+        if (crown) { sfx.crown(); setTimeout(() => fx.burst(main, "--gold", 18, 190), 300); }
+      }
     }
     if (next < ROUNDS) {
       const p = pairs[next];
@@ -2352,6 +3262,7 @@ function setTyped(text) {
   const before = typed.length;
   typed = text.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, MAX_LEN);
   ghostInput.value = typed;      // keep both input paths in sync
+  typedRow.classList.remove("shake");   // or the new tiles would flash red again
   if (msgEl.textContent) showMsg("");
   renderTyped(typed.length > before);
 }
@@ -2443,13 +3354,17 @@ function submitWord(quiet) {
     rd.bank = true;
     r.end += BONUS_MS;
     bonusFlashUntil = Date.now() + 900;
-    setTimeout(() => { sfx.bonus(); buzz([20, 40, 60]); }, w.length * LETTER_STEP * 1000);
+    setTimeout(() => { sfx.bonus(); buzz([20, 40, 60]); fx.burst(timerEl, "--green", 16, 170); },
+               w.length * LETTER_STEP * 1000);
   }
   saveState();
   renderTyped();
   renderPips();
   renderFound();
-  renderScore(true);
+  // The word's points fly up to the score, which counts up as the
+  // first one lands. Without effects it counts up at once.
+  const scored = () => renderScore(true);
+  if (quiet || !fx.points(lastRow.querySelectorAll(".mini"), scoreEl, scored)) scored();
   renderClock();
 }
 
@@ -2538,7 +3453,7 @@ function finishRun() {
 
 /** The page behind the results modal: total and round-by-round recap. */
 function showDone() {
-  document.documentElement.classList.remove("playing");
+  document.documentElement.classList.remove("playing", "low-time");   // low-time: a run that ended while away never cleared it
   boardEl.hidden = true;
   $("done-panel").hidden = false;
   $("done-points").textContent = currentPoints();
@@ -3052,7 +3967,9 @@ function fillRankBox(box, b) {
   box.textContent = "";
   box.classList.remove("claim");
   if (!b || !b.rank || b.rank > 10) return;
-  box.append(el("div", "rank-title", `🏆 You're #${b.rank} on today's top 10!`));
+  const title = el("div", "rank-title");
+  title.append(icon("trophy"), `You're #${b.rank} on today's top 10!`);
+  box.append(title);
 
   if (b.me.name && !editingName) {
     const line = el("div", "name-saved", "Listed as ");
@@ -3087,7 +4004,7 @@ function fillRankBox(box, b) {
 
   if (!b.me.name) {
     box.classList.add("claim");
-    box.append(el("div", "claim-hint", "Put your name on the board 👇"));
+    box.append(el("div", "claim-hint", "Put your name on the board"));
   }
   const form = el("form", "name-form");
   const input = el("input");
@@ -3182,7 +4099,7 @@ function renderMinePanel() {
 
   const grid = el("div", "stat-grid");
   [[st.played, "Played"], [Math.round(st.avg), "Avg points"],
-   [st.streak, "Streak 🔥"], [st.maxStreak, "Best streak"]].forEach(([v, label]) => {
+   [st.streak, "Streak"], [st.maxStreak, "Best streak"]].forEach(([v, label]) => {
     const cell = el("div");
     cell.append(el("div", "stat-num", v), el("div", "stat-label", label));
     grid.append(cell);
@@ -3205,20 +4122,28 @@ function renderMinePanel() {
   // Tier distribution. One series, so no legend; today is the
   // highlighted column.
   p.append(el("div", "section-title", "Your tiers"));
-  p.append(el("div", "section-sub",
-    `Games in each tier: 🥉 ${TIERS[3][0]}+ · 🥈 ${TIERS[2][0]}+ · 🥇 ${TIERS[1][0]}+ · 💎 ${TIERS[0][0]}+ pts`));
+  const tiersUp = TIERS.slice().reverse();   // Bronze first, the way the columns run
+  const key = el("div", "section-sub", "Games in each tier: ");
+  tiersUp.forEach((t, i) => {
+    const pair = el("span", "nowrap");   // a medal never parts from its number
+    pair.append(medal(t, true), ` ${t[0]}+`);
+    key.append(i ? " · " : "", pair);
+  });
+  key.append(" pts");
+  p.append(key);
   const todayBucket = h[todayKey] ? tierIndex(h[todayKey].s) : -1;
   const peak = Math.max(...st.dist, 1);
   const dist = el("div", "dist");
   const labels = el("div", "dist-labels");
-  const names = ["—"].concat(TIERS.slice().reverse().map(t => t[1]));
   st.dist.forEach((count, i) => {
     const col = el("div", "dist-col" + (i === todayBucket ? " today" : ""));
     const bar = el("div", "dist-bar");
     bar.style.height = count ? `${Math.max(4, Math.round(84 * count / peak))}px` : "0";
     col.append(el("div", "dist-count", count || ""), bar);
     dist.append(col);
-    labels.append(el("span", null, names[i]));
+    const label = el("span", null, i ? null : "—");   // first column: below Bronze
+    if (i) label.append(medal(tiersUp[i - 1], true));
+    labels.append(label);
   });
   p.append(dist, labels);
 
@@ -3263,9 +4188,13 @@ function buildTrend(h, days) {
   const wrap = el("div", "trend-wrap");
   wrap.innerHTML =
     `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your points over your last ${pts.length} games">` +
+      `<defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0" style="stop-color:var(--accent);stop-opacity:0.35"/>` +
+        `<stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>` +
       grid + labels +
+      (pts.length > 1 ? `<path d="${youPath}L${x(last).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z" style="fill:url(#trend-fill)"/>` : "") +
       (avgPath ? `<path d="${avgPath}" style="fill:none;stroke:var(--text-dim);stroke-width:2;stroke-dasharray:4 4"/>` : "") +
-      `<path d="${youPath}" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>` +
+      `<path d="${youPath}" style="fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round"/>` +
       `<line class="cross" y1="${T}" y2="${H - B}" style="stroke:var(--text-dim);stroke-width:1;display:none"/>` +
       `<circle class="dot" r="4" cx="${x(last)}" cy="${y(pts[last].s)}" style="fill:var(--accent);stroke:var(--surface);stroke-width:2"/>` +
       `<rect x="0" y="0" width="${W}" height="${H}" style="fill:transparent"/>` +
@@ -3327,10 +4256,11 @@ function renderBoardPanel() {
       const mine = b.me && e.id === b.me.id;
       const tr = el("tr", mine ? "me" : null);
       const label = e.name || (mine ? "You" : "Anonymous");
-      tr.append(el("td", "rk", i + 1),
-                el("td", "nm" + (e.name ? "" : " anon"), label),
-                el("td", "sc", `${e.p} ⭐`),
-                el("td", "tm", e.c ? `👑${e.c}` : ""));
+      const rk = el("td", "rk"), sc = el("td", "sc", `${e.p} `), tm = el("td", "tm");
+      rk.append(el("b", ["t-gold", "t-silver", "t-bronze"][i] || null, i + 1));   // medals for the first three
+      sc.append(icon("star"));
+      if (e.c) tm.append(icon("crown", "gold"), ` ${e.c}`);
+      tr.append(rk, el("td", "nm" + (e.name ? "" : " anon"), label), sc, tm);
       table.append(tr);
     });
     p.append(table);
@@ -3347,8 +4277,9 @@ function renderBoardPanel() {
   } else if (!state.completed && !PAST_DAY) {
     p.append(el("div", "board-me", "Finish today's puzzle to see where you stand."));
   }
-  p.append(el("div", "board-foot",
-    "Most points wins. Ties go to the longest crown word 👑, then the most words. Resets at midnight ET."));
+  const foot = el("div", "board-foot", "Most points wins. Ties go to the longest crown word ");
+  foot.append(icon("crown", "gold"), ", then the most words. Resets at midnight ET.");
+  p.append(foot);
 }
 
 $("stats-btn").addEventListener("click", () => openStats());
@@ -3383,10 +4314,13 @@ function missedWords(i) {
     missed words as dashed chips. */
 function buildRecap(box) {
   box.textContent = "";
-  box.append(el("div", "recap-note", "👑 Longest word each round scores double"));
+  const note = el("div", "recap-note");
+  note.append(icon("crown", "gold"), "Longest word each round scores double");
+  box.append(note);
   const chip = (cls, word, points) => {
-    const c = el("span", "rchip" + (cls ? " " + cls : ""), word.toUpperCase());
-    c.append(el("b", null, points));
+    const c = el("span", "rchip" + (cls ? " " + cls : ""));
+    if (cls === "crown") c.append(icon("crown"));
+    c.append(word.toUpperCase(), el("b", null, points));
     return c;
   };
   puzzle.pairs.forEach((pair, i) => {
@@ -3406,7 +4340,7 @@ function buildRecap(box) {
 
     const found = el("div", "recap-chips");
     if (!words.length) found.append(el("span", "recap-none", "No words this round"));
-    if (crown) found.append(chip("crown", `👑 ${crown}`, 2 * wordPoints(crown.length)));
+    if (crown) found.append(chip("crown", crown, 2 * wordPoints(crown.length)));
     let crownSkipped = false;
     words.forEach(w => {
       if (w === crown && !crownSkipped) { crownSkipped = true; return; }
@@ -3442,17 +4376,23 @@ function fillAverageComparison() {
                `Right on ${day} average`;
 }
 
-/** Tier badge, the day-streak stat (today's puzzle only) and the
-    "⭐ New personal best!" line. */
+/** The tier medal, the day-streak stat (today's puzzle only) and the
+    "New personal best!" line. */
 function fillWinNotes() {
   const points = currentPoints();
   const tier = tierOf(points);
-  $("win-tier").textContent = tier ? `${tier[1]} ${tier[2]} tier` : "";
+  const tierBox = $("win-tier");
+  tierBox.textContent = "";
+  tierBox.className = "tier" + (tier ? ` t-${tier[1]}` : "");   // the metal colors the rays too
+  if (tier) tierBox.append(medal(tier), el("div", "tier-name", `${tier[2]} tier`));
   const streak = winNotes ? winNotes.streak : 0;
   $("win-streak-stat").hidden = !streak;
   $("final-streak").textContent = streak;
-  $("win-best").textContent = winNotes && winNotes.personalBest
-    ? (PAST_DAY ? "⭐ New best for this puzzle!" : "⭐ New personal best!") : "";
+  const best = $("win-best");
+  best.textContent = "";
+  if (winNotes && winNotes.personalBest) {
+    best.append(icon("star"), PAST_DAY ? " New best for this puzzle!" : " New personal best!");
+  }
 }
 
 function showResultsModal() {
@@ -3466,30 +4406,7 @@ function showResultsModal() {
   overlay.classList.add("visible");
   if (WORDSPAN_SEASON === "fall") dropLeaves();
   else if (WORDSPAN_SEASON === "christmas") dropSnow();
-  else dropConfetti();
-}
-
-/** Outside the seasons: a burst of confetti in the game's colors. */
-function dropConfetti(count = 46) {
-  const colors = ["var(--accent)", "var(--accent-2)", "var(--green)", "var(--gold)", "var(--red)"];
-  for (let i = 0; i < count; i++) {
-    const piece = document.createElement("div");
-    piece.className = "leaf confetti";
-    piece.setAttribute("aria-hidden", "true");
-    const r = (min, max) => min + Math.random() * (max - min);
-    piece.style.setProperty("--x", `${r(4, 96)}vw`);
-    piece.style.setProperty("--dur", `${r(2.8, 5)}s`);
-    piece.style.setProperty("--delay", `${r(0, 1.1)}s`);
-    piece.style.setProperty("--sway", `${r(16, 54)}px`);
-    piece.style.setProperty("--spin", `${r(-720, 720)}deg`);
-    const inner = document.createElement("span");
-    inner.style.setProperty("--c", colors[i % colors.length]);
-    piece.appendChild(inner);
-    piece.addEventListener("animationend", e => {
-      if (e.animationName === "leafFall") piece.remove();
-    });
-    document.body.appendChild(piece);
-  }
+  else fx.confetti();   // outside the seasons
 }
 
 /** Drops a few autumn leaves from the top of the screen over the
@@ -3640,14 +4557,14 @@ $("share-btn").addEventListener("click", async () => {
   const text = `${message}\n${SHARE_DOMAIN}`;
   try {
     await navigator.clipboard.writeText(text);
-    showToast("Copied to clipboard! 📋");
+    showToast("Copied to clipboard!");
   } catch (e) {
     // Fallback for older browsers / non-secure contexts.
     const ta = document.createElement("textarea");
     ta.value = text;
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); showToast("Copied to clipboard! 📋"); }
+    try { document.execCommand("copy"); showToast("Copied to clipboard!"); }
     catch (err) { showToast("Copy failed — please copy manually"); }
     document.body.removeChild(ta);
   }
@@ -3670,15 +4587,13 @@ loadState();
 const introOverlay = $("intro-overlay");
 const startBtn = $("start-btn");
 
-// Seasonal logo on the intro card (see SEASONAL THEME in <head>).
-if (WORDSPAN_SEASON) {
-  // Christmas shows the logo with no background square, so the page's
-  // falling snow is what sits behind it (see .intro-icon in the CSS).
-  document.querySelector(".intro-icon").src = WORDSPAN_SEASON === "christmas"
-    ? "wordspan-logo-christmas.png"
-    : `apple-touch-icon-${WORDSPAN_SEASON}.png`;
+// The intro's mark is drawn in the theme's colors, so it follows the
+// seasons by itself. Christmas swaps in a snow-capped drawing of it
+// (see .intro-icon in the CSS).
+if (WORDSPAN_SEASON === "christmas") {
+  document.querySelector(".intro-icon").src = "wordspan-logo-christmas.png";
+  $("tagline-emoji").textContent = "🎄";
 }
-if (WORDSPAN_SEASON === "christmas") $("tagline-emoji").textContent = "🎄";
 
 // "Puzzle #1 · December 11, 2026": the date key is parsed as UTC and
 // formatted as UTC so the displayed date matches the Eastern-time
@@ -3723,7 +4638,8 @@ function bootDictionary() {
   startBtn.textContent = "Loading…";
   loadDictionary().then(() => {
     startBtn.disabled = false;
-    startBtn.textContent = "▶ START";
+    startBtn.textContent = "";
+    startBtn.append(icon("play"), "START");
     startBtn.dataset.ready = "1";
     if (state.completed) {
       buildRecap($("done-recap"));
@@ -3731,7 +4647,8 @@ function bootDictionary() {
     }
   }).catch(() => {
     startBtn.disabled = false;
-    startBtn.textContent = "↻ Try again";
+    startBtn.textContent = "";
+    startBtn.append(icon("retry"), "Try again");
     delete startBtn.dataset.ready;
     $("avg-line").textContent = "Couldn't load today's words. Check your connection.";
   });
