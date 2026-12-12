@@ -76,10 +76,10 @@ var WORDSPAN_SEASON = (function () {
 <!-- Search & social metadata: og:image is what iMessage, WhatsApp,
      Discord, etc. display when the link is shared (absolute URL
      required — relative paths are ignored by most platforms) -->
-<meta name="description" content="First to last, beat the clock. A new word game every day.">
+<meta name="description" content="A new word game every day.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="WordSpan — Daily Word Game">
-<meta property="og:description" content="First to last, beat the clock. A new puzzle every day.">
+<meta property="og:description" content="A new puzzle every day.">
 <meta property="og:image" content="https://dailywordspan.com/wordspan-banner.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -1174,6 +1174,12 @@ var WORDSPAN_SEASON = (function () {
     padding: 10px 24px 12px;
     background: linear-gradient(to bottom, transparent, var(--surface) 10px);
   }
+  /* While a name is being typed (or the phone keyboard is up) the
+     modal is only a few lines tall, and a pinned Share button would
+     sit on top of the name field. Let it scroll with the rest then.
+     Two rules, so a browser without :has() still gets the first. */
+  html.kb .share-dock { position: static; }
+  #victory-modal:has(.name-form input:focus) .share-dock { position: static; }
   #open-stats-win, #past-btn {
     background: var(--surface-2);
     color: var(--text);
@@ -3111,6 +3117,10 @@ function fillRankBox(box, b) {
     refreshBoardUI();
   };
   input.addEventListener("input", () => { nameDraft = input.value; });
+  // Once the phone keyboard has opened, bring the field to the middle
+  // of what is left of the screen.
+  input.addEventListener("focus", () =>
+    setTimeout(() => { if (document.activeElement === input) input.scrollIntoView({ block: "center" }); }, 350));
   input.addEventListener("change", () => commit(false));
   form.addEventListener("submit", ev => { ev.preventDefault(); commit(true); });
   box.append(form, err);
