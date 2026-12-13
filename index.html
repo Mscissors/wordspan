@@ -3729,6 +3729,10 @@ function nameProblem(name) {
    shown: no counts, no rank below 10th, and no percentile until at
    least 5 people have finished.
 
+   From 2am Eastern the board is topped up to 10 with made-up
+   players (see HOUSE ENTRIES below), so the day's first players
+   always have scores to beat.
+
    Scores are taken on trust, as in WordFlow: there is no server to
    re-check them. With FIREBASE_API_KEY empty the whole feature
    stays dark: no auth calls, no Top 10 tab, no leaderboard lines.
@@ -3821,12 +3825,92 @@ const easternDayFmt = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
 });
 
+/* ---------- House entries ----------
+   An empty board looks dead to the first players of the day, so from
+   2am Eastern the board is topped up to 10 with made-up players with
+   beatable runs (40 to 125 points, where a typical real run is about
+   110). They exist only here in the page, never in Firebase. Every
+   device builds the same ten for a given date (seeded by the date),
+   and they only fill EMPTY spots: with n real finishers the board
+   shows the best 10 - n house entries, so a real player is never
+   pushed off by one, including anyone who finished between midnight
+   and 2am. Once 10 real players have finished, none are left. They
+   are left out of the percentile, which stays real players only. */
+const HOUSE_HOUR = 2;   // Eastern hour the house entries appear
+const HOUSE_NAMES = [
+  "Nell", "tjbrooks", "Omar", "Wren", "Paige R", "duke", "Sasha", "Cory M",
+  "Lexi", "Papa G", "Iris", "matt w", "Jo", "Devon", "Bex", "Arlo",
+  "Tori", "Quinn", "LetterFan", "Stan", "Vera", "Nico", "Hazel", "Cam",
+  "Greta", "andy p", "Zoe", "Walt", "Kiki", "Reese", "Otis", "Fern",
+  "Luca", "Jen K", "Milo", "Dana", "Scout", "Ravi", "Peg", "Aunt Deb",
+  "Finn", "Cleo", "Russ", "Maya", "Barb", "Kai", "SpanFan", "Lottie",
+  "Drew", "Elsa", "Ty", "Nina", "Chuck", "Opal", "Seth", "Joan",
+  "Remy", "Val", "Emmett", "Dora", "Kit", "Suze", "Ned", "Ada",
+  "Roz", "Hugo", "Liv", "Mac", "Tam", "Bri"
+];
+
+/** True once the house entries for todayKey should be on the board. */
+function houseOpen() {
+  const now = getEasternDateKey();
+  if (now !== todayKey) return now > todayKey;   // page left open past midnight
+  const hour = +new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", hour: "numeric", hourCycle: "h23"
+  }).format(new Date());
+  return hour >= HOUSE_HOUR;
+}
+
+/** The day's ten house entries, best first. Same on every device. */
+function houseEntries(dateKey) {
+  let seed = 0;
+  for (const c of "wordspan-" + dateKey) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0;
+  const rand = () => {   // mulberry32
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  /** An index into `weights` (which add up to 1), likelier where the weight is bigger. */
+  const pick = weights => {
+    let r = rand(), i = 0;
+    while (i < weights.length - 1 && r >= weights[i]) r -= weights[i++];
+    return i;
+  };
+  const pool = HOUSE_NAMES.slice();
+  const at = Date.parse(`${dateKey}T06:00:00Z`);   // about 2am Eastern
+  const out = [];
+  while (out.length < 10) {
+    // A run is built the way a real one is scored, so its numbers
+    // agree with each other: each round has 1 to 4 words of 4 to 7
+    // letters, and the round's longest word scores double.
+    let p = 0, c = 0, w = 0;
+    for (let r = 0; r < ROUNDS; r++) {
+      const n = 1 + pick([0.2, 0.4, 0.3, 0.1]);
+      let longest = 0;
+      for (let j = 0; j < n; j++) {
+        const len = MIN_LEN + pick([0.5, 0.3, 0.15, 0.05]);
+        p += wordPoints(len);
+        longest = Math.max(longest, len);
+      }
+      p += wordPoints(longest);
+      c = Math.max(c, longest);
+      w += n;
+    }
+    if (p < 40 || p > 125) continue;   // keep it beatable, but not a walkover
+    const k = out.length;
+    const name = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    out.push({ id: `house-${k}`, house: true, name, p, c, w, at: at + k });
+  }
+  return out.sort(byScore);
+}
+
 /** Leaderboard order: most points, longest crown word, most words, earliest. */
 function byScore(x, y) { return y.p - x.p || y.c - x.c || y.w - x.w || x.at - y.at; }
 
-/** One day's finishers, best first, from its raw scores and names. */
-function rankDay(dateKey, scores, names) {
-  return Object.entries(scores || {})
+/** One day's board from its raw /scores and /names reads. `list` is
+    the real finishers, best first; `ranked` adds house entries in
+    any empty top-10 spots when `withHouse` is set. */
+function rankDay(dateKey, scores, names, withHouse) {
+  const list = Object.entries(scores || {})
     .filter(([, v]) => v && Number.isInteger(v.p) && Number.isInteger(v.c) &&
                        Number.isInteger(v.w) && typeof v.at === "number" &&
                        easternDayFmt.format(new Date(v.at)) === dateKey)
@@ -3836,6 +3920,9 @@ function rankDay(dateKey, scores, names) {
       return { id, p: v.p, c: v.c, w: v.w, at: v.at, name };
     })
     .sort(byScore);
+  const house = withHouse && list.length < 10
+    ? houseEntries(dateKey).slice(0, 10 - list.length) : [];
+  return { list, ranked: list.concat(house).sort(byScore) };
 }
 
 /** Reads today's scores and names, ranks them, and refreshes every
@@ -3851,10 +3938,10 @@ async function loadBoard() {
       fetch(`${STATS_DB}/names/${todayKey}.json`).then(r => r.ok ? r.json() : null)
     ]);
     const uid = (storedAuth() || {}).uid;
-    const list = rankDay(todayKey, scores, names);
+    const { list, ranked } = rankDay(todayKey, scores, names, houseOpen());
 
-    const i = uid ? list.findIndex(e => e.id === uid) : -1;
-    const me = i >= 0 ? list[i] : null;
+    const i = uid ? ranked.findIndex(e => e.id === uid) : -1;
+    const me = i >= 0 ? ranked[i] : null;
     // A read that began before this page's last name save finished
     // would show the old name (or none): the saved name wins.
     if (me && sentName) me.name = sentName;
@@ -3864,7 +3951,7 @@ async function loadBoard() {
         (e.c < me.c || (e.c === me.c && e.w < me.w)))).length;
       pct = Math.floor(100 * beaten / (list.length - 1));
     }
-    boardData = { top: list.slice(0, 10), me, rank: me ? i + 1 : null, pct };
+    boardData = { top: ranked.slice(0, 10), me, rank: me ? i + 1 : null, pct };
     boardStatus = "ok";
 
     if (me && !PAST_DAY) {   // in past mode, `state` is the past game's
@@ -3888,7 +3975,9 @@ async function loadBoard() {
    after midnight is ignored), so they are read one more time and the
    player's final rank goes in `f`, which is what the stat counts.
    f = 0 means the score wasn't found. Each day is checked once, and
-   only if it ever showed a top-10 rank. */
+   only if it ever showed a top-10 rank: anyone ranked 11th or lower
+   on their first look can't climb back, because by then the house
+   entries are gone and new finishers only push people down. */
 const FINAL_MARGIN_MS = 15 * 60000;   // wait past midnight, for fast device clocks
 let finalizing = false;
 
@@ -3906,7 +3995,7 @@ async function finalizeTopTen() {
     for (const k of pending) {
       const scores = await fetch(`${STATS_DB}/scores/${k}.json`)
         .then(r => r.ok ? r.json() : Promise.reject(r));
-      const rank = rankDay(k, scores, null).findIndex(e => e.id === uid) + 1;
+      const rank = rankDay(k, scores, null, true).ranked.findIndex(e => e.id === uid) + 1;
       const fresh = loadHistory();   // re-read: another tab may have written since
       if (fresh[k]) { fresh[k].f = rank; saveHistory(fresh); }
     }
