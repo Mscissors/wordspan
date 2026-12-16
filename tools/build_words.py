@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "words")
-MIN_LEN, MAX_LEN = 4, 16      # must match MIN_LEN / MAX_LEN in index.html
+MIN_LEN, MAX_LEN = 3, 16      # must match MIN_LEN / MAX_LEN in index.html
 
 # A pair is playable if it has at least this many everyday words, and
 # at least one of 6+ letters to show as a missed word.

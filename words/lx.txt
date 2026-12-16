@@ -1,2 +1,2 @@
 latex lynx
-larynx lockbox lummox
+larynx lax lex lockbox lox lummox lux

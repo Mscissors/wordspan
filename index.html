@@ -1434,14 +1434,14 @@ var WORDSPAN_SEASON = (function () {
     background: var(--well);
   }
 
-  /* ----- Mini demo: the two letters, then a word that fits them,
+  /* ----- Mini demo: the two letters, then two words that fit them,
      set out on a small stage ----- */
   .demo {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    padding: 14px 22px 17px;
+    gap: 5px;
+    padding: 11px 22px 13px;   /* kept tight: with two example words START must still fit a small phone */
     border-radius: 18px;
     background: var(--well);
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4), 0 1px 0 var(--hairline);
@@ -1455,6 +1455,7 @@ var WORDSPAN_SEASON = (function () {
   }
   .demo .demo-row:nth-child(1) { animation-delay: 0.2s; }
   .demo .demo-row:nth-child(3) { animation-delay: 0.55s; }
+  .demo .demo-row:nth-child(4) { animation-delay: 0.8s; }
   .demo-dots { padding: 0 6px; }
   .demo-tile {
     width: 32px;
@@ -2313,7 +2314,8 @@ var WORDSPAN_SEASON = (function () {
         <br><br>
         - Type words that start with the first letter and end with the second:
       </p>
-      <!-- Mini demo: the two letters, then a word that fits them -->
+      <!-- Mini demo: the two letters, then two words that fit them
+           (two, so it is plain that a round takes many words) -->
       <div class="demo" aria-hidden="true">
         <div class="demo-row">
           <span class="demo-tile b">C</span><span class="demo-dots"><i></i><i></i><i></i></span><span class="demo-tile b">T</span>
@@ -2322,10 +2324,13 @@ var WORDSPAN_SEASON = (function () {
         <div class="demo-row">
           <span class="demo-tile g">C</span><span class="demo-tile t">A</span><span class="demo-tile t">R</span><span class="demo-tile t">R</span><span class="demo-tile t">O</span><span class="demo-tile g">T</span>
         </div>
+        <div class="demo-row">
+          <span class="demo-tile g">C</span><span class="demo-tile t">A</span><span class="demo-tile g">T</span>
+        </div>
       </div>
       <p class="instructions">
-        - Words need 4+ letters.
-        <br><br>
+        - Words need 3+ letters.
+        <br>
         - Longer words score more.
       </p>
       <!-- Today's global average, filled in async from the stats
@@ -2497,7 +2502,7 @@ const READY_MS = 3000;      // the 3-2-1 countdown before round 1
 const BREAK_MS = 3000;      // between rounds: crown word, next letters, 3-2-1
 const FINAL_MS = 1800;      // last crown flash before the results
 const LOW_MS = 3000;        // final seconds: the timer pulses and ticks
-const MIN_LEN = 4;          // must match tools/build_words.py
+const MIN_LEN = 3;          // must match tools/build_words.py
 const MAX_LEN = 16;
 
 /* Daily tiers: fixed point thresholds, best first. The lowercase
@@ -2680,8 +2685,8 @@ async function loadDictionary() {
    5. SCORING
    --------------------------------------------------------------
    Rising ramp: letters 1 to 4 are worth 1 point each, then the 5th
-   is worth 2, the 6th 3, the 7th 4, and so on. So 4 letters = 4,
-   5 = 6, 6 = 9, 7 = 13, 8 = 18, 9 = 24, 10 = 31.
+   is worth 2, the 6th 3, the 7th 4, and so on. So 3 letters = 3,
+   4 = 4, 5 = 6, 6 = 9, 7 = 13, 8 = 18, 9 = 24, 10 = 31.
    Crown word: when a round ends, its longest word (the first one
    typed, if tied) scores double.
    ============================================================== */
@@ -3887,7 +3892,7 @@ function houseEntries(dateKey) {
       const n = 1 + pick([0.2, 0.4, 0.3, 0.1]);
       let longest = 0;
       for (let j = 0; j < n; j++) {
-        const len = MIN_LEN + pick([0.5, 0.3, 0.15, 0.05]);
+        const len = 4 + pick([0.5, 0.3, 0.15, 0.05]);
         p += wordPoints(len);
         longest = Math.max(longest, len);
       }
